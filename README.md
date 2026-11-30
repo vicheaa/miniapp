@@ -168,6 +168,12 @@ cancel and clear cached queries; token rotation preserves in-flight queries.
 
 ### Expired access tokens
 
+The miniapp checks token expiry before every request that uses its managed
+bearer token. With 30 seconds or less remaining on a JWT, the request waits for
+the shared native refresh and then gets its full HTTP timeout. If a read cannot
+obtain a usable credential, it shows session guidance before sending it. Opaque
+tokens use response-based recovery.
+
 When an API request returns 401, the shared client calls
 `bridge.refreshAuthToken(rejectedToken)`. Concurrent requests share the refresh.
 Recovery starts when the 401 headers arrive, without waiting for the error body.
@@ -176,14 +182,19 @@ successful recovery requires no Retry click or page reload.
 Central currently wraps some SFA 401 rejections as HTTP 500 with `error: "Data failure"`.
 For GET `/services/central/api/name/staff-order-*/find|list|page`, the client also
 recovers when the Feign message identifies `SFAApiProxy`, upstream 401, and the
-JSON error `ex.code: "authentication_failed"`, `ex.message: "Token has expired."`.
+SFA user-token expiry message. In production, the upstream response has numeric
+`status: 401`, `title: "Unauthorized"`, and `message: "Token has expired."`. With
+debug enabled, the same detail appears in `ex.message` with
+`ex.code: "authentication_failed"`.
 The captured staging variant `Internal microservice token has expired.` also
 recovers on these reads when the rejected user access token has a numeric JWT
 expiry that has passed. With a valid or opaque user token, that variant remains
 a backend error; refreshing user credentials cannot be assumed to repair an
-independent service credential.
+independent service credential. Staging diagnostics label these responses
+`sfa_internal_expired` on both the initial attempt and the replay.
 This compatibility path never replays a wrapped server failure on a write.
-Central should preserve the authentication status as HTTP 401 at the backend boundary.
+Central should return HTTP 401 when SFA rejects the user credential. Central
+owns recovery when SFA rejects an internal service credential.
 The SuperApp sends the following form-encoded POST to its configured
 `AUTH_URL` + `/mobile/auth/refresh`:
 
@@ -208,11 +219,10 @@ The mini-app also listens to native `tokenRefreshed` events, including `updateTo
 pushes after the SuperApp resumes. Rotation preserves the current session and queries;
 an empty native token clears the session. Disposed or replaced sessions ignore late events.
 
-This needs the updated SuperApp SDK and native `refreshAuthToken` action. Rebuild
-the SuperApp as well as the mini-app; existing installed containers without this
-method retain their previous 401 behavior. The native implementation is in the
-adjacent `oml-central` repository. `AUTH_URL` and refresh credentials remain native
-configuration; no new mini-app environment variables are needed.
+This recovery uses the SuperApp SDK and native `refreshAuthToken` action. A host
+that already supports this action can load the updated miniapp bundle directly.
+The native implementation is in the adjacent `oml-central` repository. `AUTH_URL`
+and refresh credentials remain native configuration.
 
 `authRefreshTimeoutMs` in `src/config.ts` bounds the bridge refresh to 120 seconds,
 matching the injected SDK's authentication wait. A resource's 20-second timeout
@@ -514,7 +524,7 @@ Submit order posts JSON to
 bearer token as the catalog. Each cart item sends `product_code` from
 `internal_code`, its numeric `quantity`, and numeric `unit_price`.
 The existing customer/phone/email/address/items fields are preserved, with
-`delivery_date` (ISO datetime), `latitude`, and `longitude` (JSON numbers) added
+`delivery_date` (`YYYY-MM-DD`), `latitude`, and `longitude` (JSON numbers) added
 when supplied. The lower-level payload builder remains compatible with earlier
 callers that omit the new fields and rejects invalid dates/coordinate pairs.
 

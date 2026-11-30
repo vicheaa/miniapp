@@ -18,7 +18,7 @@ export function deliveryParts(value?: string | null, now = new Date()): Delivery
 
 export function deliveryIso(parts: DeliveryParts): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${parts.year}-${pad(parts.month)}-${pad(Math.min(parts.day, daysInMonth(parts.year, parts.month)))}T00:00:00+07:00`;
+  return `${String(parts.year).padStart(4, '0')}-${pad(parts.month)}-${pad(Math.min(parts.day, daysInMonth(parts.year, parts.month)))}`;
 }
 
 export function todayDeliveryIso(now = new Date()): string {
@@ -26,7 +26,7 @@ export function todayDeliveryIso(now = new Date()): string {
 }
 
 export function isBackdatedDelivery(value: string, now = new Date()): boolean {
-  return !validDeliveryDate(value) || deliveryIso(deliveryParts(value)).slice(0, 10) < todayDeliveryIso(now).slice(0, 10);
+  return !validDeliveryDate(value) || deliveryIso(deliveryParts(value)) < todayDeliveryIso(now);
 }
 
 export function clampDeliveryDate(parts: DeliveryParts, minimum = deliveryParts()): DeliveryParts {
@@ -36,7 +36,7 @@ export function clampDeliveryDate(parts: DeliveryParts, minimum = deliveryParts(
 }
 
 export function validDeliveryDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) return false;
   const [year, month, day] = value.slice(0, 10).split('-').map(Number);
   return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month) && Number.isFinite(Date.parse(value));
 }

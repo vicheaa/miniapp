@@ -114,6 +114,27 @@ assumptions:
     verification: On 2026-11-13 all 162 tests, typecheck, production packaging and 12 SDK/HTTP scenarios passed. Postman events for the new case show preflight refresh 200, POST 401, reactive refresh 200 and POST 200 with one modeled save. Real localhost order tests withheld the 401 body until refresh started and observed no submitError. Headless Chromium exercised the actual React checkout, confirming its submitting dialog stayed open with zero alerts until refresh and replay succeeded. A failed refresh showed friendly session guidance without 401 text. Native dispatch and API responses were simulated; production and the reported iPhone were not exercised.
     source: src/services/api/request.ts; scripts/check-orders.test.js; scripts/check-infrastructure.test.js; scripts/verify-auth-refresh-simulation.js; /private/tmp/miniapp-checkout-errors-browser.mjs; docs/auth-refresh-investigation.md
     updated_at: '2026-11-13'
+  - id: staff-order-read-refresh-preflight
+    status: supported
+    claim: Staff-order detail, history, and summary share native refresh before sending managed GETs when the user JWT is within 30 seconds of expiry.
+    reason: Central can surface a downstream rejection as HTTP 500. Refreshing before the GET avoids depending on the shape of that response to recover an expiring user session.
+    verification: On 2026-11-20 the local Postman fixture, actual injected SDK, and miniapp client returned order detail after one refresh and one GET. A refresh 503 produced no order GET. The internal-service wrapper with a valid user JWT stayed HTTP 500 with zero refresh calls. Miniapp tests verified concurrent reads share one refresh and preserve genuine 500s. These fixtures do not identify the original staging exception for order 66.
+    source: src/services/api/request.ts; scripts/check-infrastructure.test.js; scripts/verify-auth-refresh-simulation.js; postman/mocks/auth-refresh/default.js
+    updated_at: '2026-11-20'
+  - id: catalog-read-refresh-preflight
+    status: supported
+    claim: Managed staff-order product and category reads share the 30-second user JWT refresh check with order detail, history, and summary reads.
+    reason: The iOS simulator recorded a catalog HTTP 500 followed 43 seconds later by a 401, native refresh, and successful replay of the same search. The first 500 body was unavailable. Checking expiry before the search covers an expired user JWT even when the error shape would prevent reactive recovery.
+    verification: The new concurrent-read regression failed before the change with two early catalog GETs. All 196 tests passed after the change. The local Postman run recorded one refresh followed by one GET per catalog route, both 200, and both React Query requests completed without an error state. An ordinary 500 and a wrapped internal-credential 500 with a valid user JWT produced zero refresh calls. Native dispatch was simulated and the initial simulator 500 cause remains unconfirmed.
+    source: src/services/api/request.ts; scripts/check-infrastructure.test.js; scripts/verify-auth-refresh-simulation.js; postman/mocks/auth-refresh/default.js
+    updated_at: '2026-11-20'
+  - id: production-sfa-expired-user-wrapper
+    status: supported
+    claim: The reported Central order-history HTTP 500 contains an SFA 401 with the user-token expiry detail in the normal response message.
+    reason: SFA's error handler puts the expiry detail in message outside debug mode. The earlier client expected ex.code and ex.message, so this response skipped refresh.
+    verification: The regression based on the reported response failed before the change and recovered all five staff-order GETs with one refresh after the change. Coverage includes an opaque access token and a JWT that appears valid to the device. The local Postman run used the injected SDK and simulated native dispatch. It showed a production-shaped history 500, one refresh, and one successful replay with the original pagination and no query error state. All 197 tests passed. Live deployment was not exercised.
+    source: src/services/api/auth-diagnostics.ts; scripts/check-infrastructure.test.js; scripts/verify-auth-refresh-simulation.js; postman/mocks/auth-refresh/default.js
+    updated_at: '2026-11-20'
 fingerprints:
   - id: local-refresh-implementation
     date: '2026-11-06'
@@ -127,4 +148,8 @@ fingerprints:
     date: '2026-11-13'
     commit: 1edf287651205c37dfd48ebc0c86683b0b5ce8d4 with pre-existing and task-specific uncommitted changes
     cli: Postman CLI 1.74.0; Node 26.13.0; reused the local auth fixture; owner lookup not repeated; postman status remains unavailable
+  - id: catalog-read-refresh-preflight
+    date: '2026-11-20'
+    commit: 0d68906484cb9204b4f8bf4e67f4a288618e75ac with pre-existing and task-specific uncommitted changes
+    cli: Postman CLI 1.74.0 and Node 26.13.0. Reused the existing local auth fixture.
 

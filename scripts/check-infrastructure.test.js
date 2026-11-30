@@ -17,17 +17,31 @@ let refreshNativeAuthToken;
 const writes = new Map();
 let completeUnauthorizedBody;
 const wrappedReadPath = '/services/central/api/name/staff-order-detail/find';
+const productSearchPath = '/services/central/api/name/staff-order-product/page?search_value=250';
+const staffOrderReadPaths = [
+  wrappedReadPath,
+  '/services/central/api/name/staff-order-employee-order-history/find',
+  '/services/central/api/name/staff-order-summary/find',
+  productSearchPath,
+  '/services/central/api/name/staff-order-category/list',
+];
 
 function wrappedSfaError(variant = '') {
-  const upstream = { message: 'Unauthorized', title: 'Unauthorized', ex: {
-    message: variant === 'revoked' ? 'Token has been revoked or logged out.' :
-      variant === 'internal-expired' ? 'Internal microservice token has expired.' : 'Token has expired.',
+  const production = variant?.startsWith('production-');
+  const expiredMessage = variant === 'revoked' || variant === 'production-revoked' ? 'Token has been revoked or logged out.' :
+    variant === 'internal-expired' || variant === 'production-internal' ? 'Internal microservice token has expired.' : 'Token has expired.';
+  const upstream = production ? {
+    status: variant === 'production-wrong-status' ? 403 : 401, title: 'Unauthorized', message: expiredMessage, request_id: 'fixture-request',
+  } : { message: 'Unauthorized', title: 'Unauthorized', ex: {
+    message: expiredMessage,
     code: variant === 'wrong-code' ? 'permission_denied' : 'authentication_failed',
   } };
+  const target = production ? 'staff-order/staff/000001/?page=1&page_size=20' : 'staff-order-detail/32/';
+  const method = production ? 'staffOrders(String,int,int)' : 'staffOrderDetail(Long)';
   return {
     timestamp: '2026-11-12T01:24:00Z', status: 550,
     error: variant === 'other-error' ? 'Other failure' : 'Data failure',
-    message: `[${variant === 'forbidden' ? '403 Forbidden' : '401 Unauthorized'}] during [GET] to [http://sfa/mobile/staff-order-detail/32/] [${variant === 'other-proxy' ? 'OtherApiProxy' : 'SFAApiProxy'}#staffOrderDetail(Long)]: [${variant === 'malformed' ? 'invalid json' : JSON.stringify(upstream)}]`,
+    message: `[${variant === 'forbidden' ? '403 Forbidden' : '401 Unauthorized'}] during [GET] to [http://sfa/mobile/${target}] [${variant === 'other-proxy' ? 'OtherApiProxy' : 'SFAApiProxy'}#${method}]: [${variant === 'malformed' ? 'invalid json' : JSON.stringify(upstream)}]`,
   };
 }
 
@@ -465,8 +479,8 @@ test('HTTP: endpoint paths cannot send a bearer token to another origin', async 
 });
 
 
-function refreshingClient(overrides = {}) {
-  let token = 'expired-token';
+function refreshingClient({ initialToken = 'expired-token', ...overrides } = {}) {
+  let token = initialToken;
   let refreshes = 0;
   const api = createApiClient({
     baseUrl: origin,
@@ -482,12 +496,133 @@ function refreshingClient(overrides = {}) {
   return { api, refreshes: () => refreshes, token: () => token };
 }
 
-function expiringWriteToken(seconds = -60) {
+function fixtureAuthToken(seconds = -60) {
   return `fixture.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds })).toString('base64url')}.signature`;
 }
 
+test('auth preflight: order and catalog reads within 30 seconds of expiry share a refresh before any GET', async () => {
+  for (const expiry of [-60, 30]) {
+    const staleToken = fixtureAuthToken(expiry);
+    let token = staleToken;
+    let completeRefresh;
+    const refresh = new Promise((resolve) => { completeRefresh = resolve; });
+    const sent = [];
+    let refreshes = 0;
+    const api = createApiClient({
+      baseUrl: origin,
+      getToken: () => token,
+      refreshAuthToken: async (rejectedToken) => {
+        assert.equal(rejectedToken, staleToken);
+        refreshes++;
+        await refresh;
+        return token = 'fresh-token';
+      },
+      fetch: (url, options) => {
+        const auth = options.headers.get('Authorization');
+        const { pathname, search } = new URL(url);
+        sent.push([pathname + search, auth]);
+        if (auth !== 'Bearer fresh-token') return Promise.resolve(Response.json({ error: 'Data failure' }, { status: 500 }));
+        return fetch(url, options);
+      },
+    });
+    const result = Promise.allSettled(staffOrderReadPaths.map((path) => api.get(path)));
+    await Promise.resolve();
+    const beforeRefresh = sent.length;
+    completeRefresh();
+    const values = await result;
+    assert.equal(beforeRefresh, 0);
+    assert.equal(refreshes, 1);
+    assert.ok(values.every((value) => value.status === 'fulfilled'));
+    assert.deepEqual(sent, staffOrderReadPaths.map((path) => [path, 'Bearer fresh-token']));
+  }
+});
+
+test('auth preflight: failed or delayed refresh shows order session guidance before any read', async () => {
+  const { requestErrorPresentation } = await vite.ssrLoadModule('/src/services/api/error-presentation.ts');
+  const token = fixtureAuthToken();
+  for (const refreshAuthToken of [undefined, async () => token, async () => fixtureAuthToken(15),
+    async () => { throw new Error('Refresh unavailable'); }, () => new Promise(() => {})]) {
+    let requests = 0;
+    const api = createApiClient({
+      baseUrl: origin,
+      getToken: () => token,
+      refreshAuthToken,
+      authRefreshTimeoutMs: 30,
+      fetch: (...args) => { requests++; return fetch(...args); },
+    });
+    await assert.rejects(api.get(wrappedReadPath), (error) =>
+      error.status === 401 && requestErrorPresentation(error).titleKey === 'errors.sessionTitle');
+    assert.equal(requests, 0);
+  }
+});
+
+test('auth preflight: a managed GET on a new route refreshes, and public and custom auth bypass it', async () => {
+  const token = fixtureAuthToken();
+  let refreshes = 0;
+  const api = createApiClient({ baseUrl: origin, getToken: () => token,
+    refreshAuthToken: async () => { refreshes++; return 'fresh-token'; } });
+  await assert.rejects(api.get(wrappedReadPath, { auth: false }), (error) => error.status === 500);
+  await assert.rejects(api.get(wrappedReadPath, { headers: { Authorization: 'Bearer custom' } }), (error) => error.status === 500);
+  assert.equal(refreshes, 0);
+  assert.equal((await api.get('/echo')).headers.authorization, 'Bearer fresh-token');
+  assert.equal(refreshes, 1);
+  const standalone = createApiClient({ baseUrl: origin, getToken: () => token });
+  assert.equal((await standalone.get('/echo')).headers.authorization, `Bearer ${token}`);
+});
+
+test('auth preflight: an order read can still refresh and replay once after a direct 401', async () => {
+  let token = fixtureAuthToken();
+  const attemptedTokens = [];
+  const refreshTokens = [];
+  const events = [];
+  const api = createApiClient({
+    getToken: () => token,
+    refreshAuthToken: async (rejectedToken) => {
+      refreshTokens.push(rejectedToken);
+      return token = fixtureAuthToken(600 + refreshTokens.length);
+    },
+    fetch: async (_url, options) => {
+      attemptedTokens.push(options.headers.get('Authorization'));
+      return attemptedTokens.length === 1
+        ? Response.json({}, { status: 401 })
+        : Response.json(wrappedSfaError('internal-expired'), { status: 500 });
+    },
+    onAuthDiagnostic: (event) => events.push(event),
+  });
+  await assert.rejects(api.get(wrappedReadPath), (error) => error.status === 500);
+  assert.equal(refreshTokens.length, 2);
+  assert.equal(attemptedTokens.length, 2);
+  assert.equal(attemptedTokens[0], `Bearer ${refreshTokens[1]}`);
+  assert.equal(attemptedTokens[1], `Bearer ${token}`);
+  assert.deepEqual(events.filter((event) => event.phase === 'auth_rejection').map(({ reason, attempt }) => [reason, attempt]),
+    [['http_401', 1], ['sfa_internal_expired', 2]]);
+});
+
+test('auth diagnostics: a genuine catalog 500 with a valid JWT keeps the response and skips refresh', async () => {
+  const events = [];
+  const token = fixtureAuthToken(3600);
+  const failure = { error: 'Data failure', message: 'private-server-detail' };
+  let requests = 0;
+  const api = createApiClient({
+    getToken: () => token,
+    refreshAuthToken: async () => { assert.fail('Unexpected refresh'); },
+    fetch: async () => { requests++; return Response.json(failure, { status: 500 }); },
+    onAuthDiagnostic: (event) => events.push(event),
+  });
+  await assert.rejects(api.get(productSearchPath), (error) => {
+    assert.equal(error.status, 500);
+    assert.deepEqual(error.data, failure);
+    return true;
+  });
+  assert.equal(requests, 1);
+  assert.deepEqual(events.map(({ phase }) => phase), ['response', 'auth_rejection', 'request_end']);
+  assert.equal(events[1].reason, 'unrecognized');
+  assert.ok(events[0].accessTokenExpiresInSeconds > 30);
+  assert.doesNotMatch(JSON.stringify(events), /private-server-detail|fixture\./);
+});
+
 test('auth preflight: concurrent writes and a rejected read share refresh before any writes', async () => {
-  let token = expiringWriteToken();
+  let token = fixtureAuthToken();
   let refreshes = 0;
   const api = createApiClient({ baseUrl: origin, getToken: () => token, refreshAuthToken: async () => {
     refreshes++;
@@ -506,9 +641,9 @@ test('auth preflight: concurrent writes and a rejected read share refresh before
 });
 
 test('auth preflight: unavailable, unchanged, and still-expiring credentials send no writes', async () => {
-  const token = expiringWriteToken();
+  const token = fixtureAuthToken();
   for (const refreshAuthToken of [undefined, async () => null, async () => token,
-    async () => expiringWriteToken(-30), async () => expiringWriteToken(15),
+    async () => fixtureAuthToken(-30), async () => fixtureAuthToken(15),
     async () => { throw new Error('Refresh unavailable'); }]) {
     const api = createApiClient({ baseUrl: origin, getToken: () => token, refreshAuthToken });
     const before = writes.get('/protected-write') ?? 0;
@@ -519,7 +654,7 @@ test('auth preflight: unavailable, unchanged, and still-expiring credentials sen
 
 test('auth preflight: cancellation of one write leaves shared refresh available to another', async () => {
   const controller = new AbortController();
-  let token = expiringWriteToken();
+  let token = fixtureAuthToken();
   let refreshes = 0;
   const api = createApiClient({ baseUrl: origin, getToken: () => token, refreshAuthToken: async () => {
     refreshes++;
@@ -539,7 +674,7 @@ test('auth preflight: cancellation of one write leaves shared refresh available 
 
 test('auth preflight: changing session while refreshing prevents the write', async () => {
   let session = 1;
-  const api = createApiClient({ baseUrl: origin, getToken: () => expiringWriteToken(), getAuthSession: () => session,
+  const api = createApiClient({ baseUrl: origin, getToken: () => fixtureAuthToken(), getAuthSession: () => session,
     refreshAuthToken: async () => { session++; return 'fresh-token'; } });
   const before = writes.get('/protected-write') ?? 0;
   await assert.rejects(api.post('/protected-write', {}), (error) => error.kind === 'aborted');
@@ -548,7 +683,7 @@ test('auth preflight: changing session while refreshing prevents the write', asy
 
 test('auth preflight: refresh has a separate deadline and a fresh resource timeout', async () => {
   for (const authRefreshTimeoutMs of [20, 1000]) {
-    let token = expiringWriteToken();
+    let token = fixtureAuthToken();
     const api = createApiClient({ baseUrl: origin, getToken: () => token, authRefreshTimeoutMs,
       refreshAuthToken: async () => { await new Promise((resolve) => setTimeout(resolve, 100)); return token = 'fresh-token'; } });
     const before = writes.get('/protected-write') ?? 0;
@@ -564,7 +699,7 @@ test('auth preflight: refresh has a separate deadline and a fresh resource timeo
 });
 
 test('auth preflight: a real 401 still refreshes immediately and replays only once', async () => {
-  let token = expiringWriteToken();
+  let token = fixtureAuthToken();
   let refreshes = 0;
   const api = createApiClient({ baseUrl: origin, getToken: () => token,
     refreshAuthToken: async () => { refreshes++; return token = `fresh-token-${refreshes}`; } });
@@ -576,7 +711,7 @@ test('auth preflight: a real 401 still refreshes immediately and replays only on
 
 test('auth preflight: public requests and caller Authorization bypass managed write refresh', async () => {
   let refreshes = 0;
-  const api = createApiClient({ baseUrl: origin, getToken: () => expiringWriteToken(),
+  const api = createApiClient({ baseUrl: origin, getToken: () => fixtureAuthToken(),
     refreshAuthToken: async () => { refreshes++; return 'fresh-token'; } });
   await assert.rejects(api.post('/protected-write', {}, { auth: false }), (error) => error.status === 401);
   await assert.rejects(api.post('/protected-write', {}, { headers: { Authorization: 'Bearer custom' } }), (error) => error.status === 401);
@@ -667,6 +802,19 @@ test('auth refresh: the screenshot Central 500 wrapper refreshes and replays the
   assert.equal(f.refreshes(), 1);
 });
 
+test('auth refresh: the production expiry wrapper shares one refresh across all staff-order reads', async () => {
+  for (const initialToken of ['opaque-token', fixtureAuthToken(3600)]) {
+    let attempts = 0;
+    const f = refreshingClient({ initialToken, fetch: (...args) => { attempts++; return fetch(...args); } });
+    const query = { page: 1, page_size: 20, variant: 'production-expired' };
+    const values = await Promise.all(staffOrderReadPaths.map((path) => f.api.get(path, { query })));
+    assert.ok(values.every(({ authorization }) => authorization === 'Bearer fresh-token'));
+    assert.deepEqual(values[1].query, Object.entries(query).map(([key, value]) => [key, String(value)]));
+    assert.equal(attempts, staffOrderReadPaths.length * 2);
+    assert.equal(f.refreshes(), 1);
+  }
+});
+
 test('auth refresh: wrapped SFA errors and direct 401s share one refresh', async () => {
   const f = refreshingClient();
   const values = await Promise.all([
@@ -700,7 +848,8 @@ test('auth refresh: wrapped errors on writes, other endpoints, other failures, a
     await reject500(f.api.request(method, wrappedReadPath));
   }
   await reject500(f.api.get('/wrapped-other'));
-  for (const variant of ['revoked', 'wrong-code', 'other-error', 'other-proxy', 'forbidden', 'malformed']) {
+  for (const variant of ['revoked', 'wrong-code', 'other-error', 'other-proxy', 'forbidden', 'malformed',
+    'production-revoked', 'production-wrong-status', 'production-internal']) {
     await reject500(f.api.get(wrappedReadPath, { query: { variant } }));
   }
   await reject500(f.api.get(wrappedReadPath, { auth: false }));
@@ -921,21 +1070,32 @@ test('auth diagnostics: throwing listeners cannot interrupt refresh, replay, or 
   await assert.rejects(f.api.get('/error', { query: { status: 500 } }), (error) => error.status === 500);
 });
 
-test('auth refresh: captured internal wrapper recovers only when the caller access token is also expired', async () => {
-  for (const expiry of [-60, 3600, null]) {
-    let token = expiry === null ? 'opaque-token' : `fixture.${Buffer.from(JSON.stringify({
-      exp: Math.floor(Date.now() / 1000) + expiry,
-    })).toString('base64url')}.signature`;
+test('auth refresh: internal wrapper recovers if the user token expires while the GET is in flight', async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  for (const expiry of [60, 3600, null]) {
+    let token = expiry === null ? 'opaque-token' : fixtureAuthToken(expiry);
     let refreshes = 0;
+    let attempts = 0;
+    const events = [];
     const api = createApiClient({ baseUrl: origin, getToken: () => token,
+      fetch: async (...args) => {
+        const response = await fetch(...args);
+        if (++attempts === 1 && expiry === 60) now += 61_000;
+        return response;
+      },
+      onAuthDiagnostic: (event) => events.push(event),
       refreshAuthToken: async () => { refreshes++; token = 'fresh-token'; return token; } });
     const operation = api.get(wrappedReadPath, { query: { variant: 'internal-expired' } });
-    if (expiry === -60) {
+    if (expiry === 60) {
       assert.equal((await operation).authorization, 'Bearer fresh-token');
       assert.equal(refreshes, 1);
+      assert.equal(attempts, 2);
     } else {
       await assert.rejects(operation, (error) => error.status === 500);
       assert.equal(refreshes, 0, 'A backend credential failure must not refresh a valid or opaque user token.');
+      assert.equal(attempts, 1);
     }
+    assert.equal(events.find((event) => event.phase === 'auth_rejection').reason, 'sfa_internal_expired');
   }
 });

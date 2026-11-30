@@ -8,6 +8,8 @@ export default function BottomSheet({ title, onClose, children, className = '', 
     const dialog = ref.current;
     if (dialog && !dialog.open) {
       dismissKeyboard();
+      // Target the sheet itself before showModal can focus the first control.
+      dialog.setAttribute('autofocus', '');
       dialog.showModal();
     }
     return () => { if (dialog?.open) dialog.close(); };

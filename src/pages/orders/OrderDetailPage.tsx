@@ -9,7 +9,7 @@ import { productName } from '../product/catalog';
 import Icon from '../product/component/Icon';
 import ProductImage from '../product/component/ProductImage';
 import OrdersError from './OrdersError';
-import { orderDateTime, orderDetailBackTarget, orderMapUrl, orderNumber, orderStatus, orderUnit } from './presentation';
+import { orderDate, orderDateTime, orderDetailBackTarget, orderMapUrl, orderNumber, orderStatus, orderUnit } from './presentation';
 
 function OrderPhone({ phone }: { phone: string }) {
   const { t } = useTranslation();
@@ -79,7 +79,8 @@ export default function OrderDetailPage() {
                 <div><dt>{t('orderDetails.customer')}</dt><dd>{order.customer}</dd></div>
               )}
               <div><dt>{t('orderDetails.salesperson')}</dt><dd>{order.staff_code && `${order.staff_code} · `}{order.staff_name || '—'}</dd></div>
-              <div><dt>{t('orderDetails.delivery')}</dt><dd>{order.delivery_date ? orderDateTime(order.delivery_date, language) : t('orderDetails.notScheduled')}</dd></div>
+              <div><dt>{t('orderDetails.delivery')}</dt><dd>{order.delivery_date ? orderDate(order.delivery_date, language) : t('orderDetails.notScheduled')}</dd></div>
+              {order.remark == null || order.remark.trim() === '' ? null : <div><dt>{t('orderDetails.remark')}</dt><dd>{order.remark}</dd></div>}
               <div><dt>{t('orderDetails.address')}</dt><dd className="order-detail-address">
                 <span>{order.address || '—'}</span>
                 {mapUrl && <a className="order-detail-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer" onClick={async (event) => {

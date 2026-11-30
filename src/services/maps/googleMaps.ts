@@ -1,8 +1,9 @@
 import { emptyLocationAddressDetails, type LocationAddressDetails } from '../../types/location';
 import { validCoordinates } from '../../utils/delivery';
+import { englishDeliveryAddress, normalizeDeliveryAddress } from '../../utils/deliveryAddress';
 
 export interface MapPoint { lat: number; lng: number }
-export interface SelectedLocation { address: string; latitude: number; longitude: number }
+export interface SelectedLocation { address: string; address_en?: string; latitude: number; longitude: number }
 export interface LatLng { lat(): number; lng(): number }
 export interface MapListener { remove(): void }
 export interface DeliveryMap {
@@ -219,9 +220,9 @@ export function locationAddressDetails(results: GeocodeResult[]): LocationAddres
   };
 }
 
-export async function resolveLocationAddress(geocoder: DeliveryGeocoder, point: MapPoint): Promise<{ address: string; details: LocationAddressDetails; errorStatus: string | null }> {
+export async function resolveLocationAddress(geocoder: DeliveryGeocoder, point: MapPoint, language: 'km' | 'en' = 'km'): Promise<{ address: string; details: LocationAddressDetails; errorStatus: string | null }> {
   try {
-    const results = await geocodeResults(geocoder, { location: point, language: 'km' });
+    const results = await geocodeResults(geocoder, { location: point, language });
     const details = locationAddressDetails(results);
     // A Plus Code can precede a street address in Google's reverse-geocoding results.
     const readableResults = results.filter((result) => {
@@ -266,12 +267,24 @@ export async function resolveLocationAddress(geocoder: DeliveryGeocoder, point: 
     // Keep provider text when no structured street is available. For administrative
     // results, include the smaller divisions returned for the selected point.
     const administrativeResult = readable?.types?.some((type) => type === 'locality' || type === 'postal_code' || type.startsWith('administrative_area_'));
-    const address = khmerAddress || (street || administrativeResult ? fullAddress : readable?.formatted_address.trim()) || fullAddress;
+    const providerAddress = readable && readableResults.includes(readable) ? readable.formatted_address.trim() : '';
+    const formattedAddress = (street || administrativeResult ? fullAddress : providerAddress) || fullAddress;
+    const address = language === 'en'
+      ? englishDeliveryAddress(formattedAddress, providerAddress) || englishDeliveryAddress(fullAddress, '')
+      : normalizeDeliveryAddress(khmerAddress || formattedAddress);
     if (address) resolvedLocationPoints.set(details, { ...point });
     return { address, details, errorStatus: address ? null : 'ZERO_RESULTS' };
   } catch (error) {
     // Preserve the provider status so a denied request is distinguishable from missing data.
     return { address: '', details: emptyLocationAddressDetails(), errorStatus: error instanceof Error ? error.message : 'ERROR' };
   }
+}
+
+export async function resolveLocationAddresses(geocoder: DeliveryGeocoder, point: MapPoint) {
+  const [local, english] = await Promise.all([
+    resolveLocationAddress(geocoder, point),
+    resolveLocationAddress(geocoder, point, 'en'),
+  ]);
+  return { ...local, addressEn: english.address };
 }
 

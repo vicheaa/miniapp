@@ -8,29 +8,37 @@ import Icon from './Icon';
 export default function QuantityControl({ product }: { product: Product }) {
   const { t, language } = useTranslation();
   const quantity = useOrderDraftStore((state) => state.items[product.id]?.quantity ?? 0);
-  const adjust = useOrderDraftStore((state) => state.adjust);
   const setQuantity = useOrderDraftStore((state) => state.setQuantity);
   const isSubmitting = useOrderDraftStore((state) => state.isSubmitting);
   const [quantityInput, setQuantityInput] = useState<string | null>(null);
   useEffect(() => { setQuantityInput(null); }, [quantity]);
-  const label = (key: string) => `${t(key)}: ${productName(product, language)}`;
+
+  const name = productName(product, language);
+  const step = quantityStep(product.qty_step);
+  if (quantity === 0) {
+    return (
+      <button type="button" className="product-add-button" disabled={isSubmitting} aria-label={`${t('products.add')}: ${name}`} onClick={() => {
+        if (!setQuantity(product, 1)) setQuantity(product, step);
+      }}>
+        <span><Icon name="plus" /></span>
+      </button>
+    );
+  }
 
   return (
-    <div className="product-quantity" data-keyboard-field role="group" aria-label={label('products.quantity')}>
-      <button type="button" className="product-quantity-button" disabled={isSubmitting} onClick={() => adjust(product, -1)} aria-label={label('products.decrease')}><Icon name="minus" /></button>
+    <label className="product-quantity-field" data-keyboard-field>
       <input
         className="product-quantity-input"
         type="number"
         disabled={isSubmitting}
         inputMode="decimal"
         min={0}
-        step={quantityStep(product.qty_step)}
+        step={step}
         enterKeyHint="done"
         autoComplete="off"
         spellCheck={false}
-        aria-label={label('products.quantity')}
+        aria-label={`${t('products.quantity')}: ${name}`}
         value={quantityInput ?? String(quantity)}
-        onFocus={() => setQuantityInput(String(quantity))}
         onChange={(event) => setQuantityInput(event.target.value)}
         onBlur={(event) => {
           if (event.currentTarget.value !== '' && event.currentTarget.validity.valid) {
@@ -51,7 +59,6 @@ export default function QuantityControl({ product }: { product: Product }) {
           }
         }}
       />
-      <button type="button" className="product-quantity-button" disabled={isSubmitting} onClick={() => adjust(product, 1)} aria-label={label('products.increase')}><Icon name="plus" /></button>
-    </div>
+    </label>
   );
 }

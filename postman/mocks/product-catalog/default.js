@@ -628,8 +628,30 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 let nextOrderId = 24;
+let nextAttachmentId = 1;
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'POST' && url.pathname === '/central/api/upload/multi') {
+    try {
+      let body = req.body;
+      if (body === undefined) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        body = Buffer.concat(chunks);
+      }
+      const form = await new Response(body, { headers: { 'Content-Type': req.headers['content-type'] } }).formData();
+      const files = form.getAll('files');
+      if (!files.length || files.some((file) => typeof file === 'string')) return json(res, 400, { message: 'Expected multipart files.' });
+      if (files.some((file) => file.name === '__upload_error__.txt')) return json(res, 503, { message: 'Fixture upload unavailable.' });
+      return json(res, 200, files.map((file) => {
+        const fileId = `fixture-${nextAttachmentId++}`;
+        const filePath = `${fileId}-${file.name}`;
+        return { fileId, filePath, publicUrl: `https://files.example.test/services/files/public/${encodeURIComponent(filePath)}` };
+      }));
+    } catch {
+      return json(res, 400, { message: 'Invalid multipart upload.' });
+    }
+  }
   if (req.method === 'POST' && url.pathname === '/central/api/name/staff-order-save/exec') {
     let payload;
     try {

@@ -5,19 +5,25 @@ export function inspectSfaAuthError(value: unknown) {
   const wrapper = message.match(
     /^\[401 Unauthorized\] during \[GET\] to \[https?:\/\/[^\]\r\n]+\] \[([^\]\r\n]+)\]:\s*\[([\s\S]*)\]$/,
   );
-  let upstream: unknown;
-  try { upstream = wrapper ? JSON.parse(wrapper[2]) : undefined; } catch { /* Record a false indicator. */ }
-  const ex = upstream && typeof upstream === 'object' && 'ex' in upstream
-    ? (upstream as { ex: unknown }).ex : undefined;
-  const auth = ex && typeof ex === 'object' ? ex as Record<string, unknown> : {};
+  let payload: unknown;
+  try { payload = wrapper ? JSON.parse(wrapper[2]) : undefined; } catch { /* Record a false indicator. */ }
+  const upstream = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+  const ex = upstream.ex;
+  const debugAuth = ex && typeof ex === 'object' ? ex as Record<string, unknown> : {};
+  // SFA includes debug details only when DEBUG is on. Production puts the detail in message.
+  const productionUnauthorized = !('ex' in upstream) && upstream.status === 401 && upstream.title === 'Unauthorized';
+  const authMessage = productionUnauthorized ? upstream.message : debugAuth.message;
+  const expiredToken = authMessage === 'Token has expired.';
+  const internalMicroserviceExpired = authMessage === 'Internal microservice token has expired.';
   return {
     dataFailure: fields.error === 'Data failure',
     upstreamUnauthorized: message.startsWith('[401 Unauthorized]'),
     wrappedGet: !!wrapper,
     sfaProxy: !!wrapper && /^SFAApiProxy#[^\]\r\n]+$/.test(wrapper[1]),
-    authenticationFailed: auth.code === 'authentication_failed',
-    expiredToken: auth.message === 'Token has expired.',
-    internalMicroserviceExpired: auth.message === 'Internal microservice token has expired.',
+    authenticationFailed: debugAuth.code === 'authentication_failed' ||
+      (productionUnauthorized && (expiredToken || internalMicroserviceExpired)),
+    expiredToken,
+    internalMicroserviceExpired,
   };
 }
 
@@ -47,7 +53,7 @@ export interface AuthDiagnosticEvent {
   refreshAvailable?: boolean;
   sessionCurrent?: boolean;
   accessTokenExpiresInSeconds?: number | null;
-  reason?: 'http_401' | 'sfa_expired' | 'unrecognized';
+  reason?: 'http_401' | 'sfa_expired' | 'sfa_internal_expired' | 'unrecognized';
   result?: 'success' | 'failed' | 'unchanged' | 'http_error' | 'aborted' | 'timeout' | 'network' | 'parse';
   indicators?: ReturnType<typeof inspectSfaAuthError>;
 }

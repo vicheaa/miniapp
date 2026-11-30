@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer } from 'vite';
 
-let vite, geocode, resolveLocationAddress, hasResolvedLocation, locationAddressDetails, prefixedLocationDetails, isCoordinateAddress, isPlusCodeAddress, isKhmerAddress, loadGoogleMaps;
+let vite, geocode, resolveLocationAddress, resolveLocationAddresses, hasResolvedLocation, locationAddressDetails, prefixedLocationDetails, isCoordinateAddress, isPlusCodeAddress, isKhmerAddress, loadGoogleMaps;
 const emptyDetails = { province: '', district: '', commune: '', village: '' };
 const latLng = (lat, lng) => ({ lat: () => lat, lng: () => lng });
 before(async () => {
   vite = await createServer({ mode: 'test', appType: 'custom', define: { 'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify('maps-test-key') }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
-  ({ geocode, resolveLocationAddress, hasResolvedLocation, locationAddressDetails, prefixedLocationDetails, isCoordinateAddress, isPlusCodeAddress, isKhmerAddress, loadGoogleMaps } = await vite.ssrLoadModule('/src/services/maps/googleMaps.ts'));
+  ({ geocode, resolveLocationAddress, resolveLocationAddresses, hasResolvedLocation, locationAddressDetails, prefixedLocationDetails, isCoordinateAddress, isPlusCodeAddress, isKhmerAddress, loadGoogleMaps } = await vite.ssrLoadModule('/src/services/maps/googleMaps.ts'));
 });
 after(async () => { await vite?.close(); });
 
@@ -69,6 +69,42 @@ test('maps: location auto-fill returns address text and exposes lookup failures 
 test('maps: legacy coordinate-only addresses are detected without rejecting numbered street addresses', () => {
   for (const value of ['11.603254, 104.900614', ' 0, -104.89 ', '+11.5,+104.9']) assert.equal(isCoordinateAddress(value), true);
   for (const value of ['', '123, Street 598, Phnom Penh', '#11, 104 Street', 'Phnom Penh']) assert.equal(isCoordinateAddress(value), false);
+});
+
+test('maps: Khmer and English addresses are requested for the same selected pin', async () => {
+  const point = { lat: 11.6, lng: 104.9 };
+  const requests = [];
+  const khmer = 'ផ្ទះលេង៧ ផ្លូវលំក្រុម១, សង្កាត់ឫស្សីកែវ, ខណ្ឌ​ឫស្សីកែវ​, រាជធានីភ្នំពេញ, 120703, ព្រះរាជាណាចក្រកម្ពុជា';
+  const english = 'Local Road, Ruessei Kaev, Phnom Penh, 120703, Cambodia';
+  const result = await resolveLocationAddresses({ geocode(request, callback) {
+    requests.push(request);
+    callback([{ formatted_address: request.language === 'km' ? khmer : english }], 'OK');
+  } }, point);
+  assert.deepEqual(requests, [{ location: point, language: 'km' }, { location: point, language: 'en' }]);
+  assert.equal(result.address, khmer.replace('ផ្ទះលេង', 'ផ្ទះលេខ'));
+  assert.equal(result.addressEn, english);
+  assert.equal(result.errorStatus, null);
+});
+
+test('maps: missing English geocoding leaves the Khmer result available', async () => {
+  const point = { lat: 11.6, lng: 104.9 };
+  const address = 'ផ្លូវ ៥៩៨, រាជធានីភ្នំពេញ';
+  for (const english of [[[], 'REQUEST_DENIED'], [[{ formatted_address: 'ផ្លូវសាកល្បង' }], 'OK']]) {
+    const result = await resolveLocationAddresses({ geocode(request, callback) {
+      if (request.language === 'km') callback([{ formatted_address: address }], 'OK');
+      else callback(...english);
+    } }, point);
+    assert.equal(result.address, address);
+    assert.equal(result.addressEn, '');
+    assert.equal(result.errorStatus, null);
+  }
+});
+
+test('maps: known Khmer parts of a mixed English result are converted without dropping the street', async () => {
+  const result = await resolveLocationAddress({ geocode(_, callback) {
+    callback([{ formatted_address: 'Street 598, សង្កាត់ភ្នំពេញថ្មី, ខណ្ឌសែនសុខ, រាជធានីភ្នំពេញ, កម្ពុជា' }], 'OK');
+  } }, { lat: 11.6, lng: 104.9 }, 'en');
+  assert.equal(result.address, 'Street 598, Sangkat Phnom Penh Thmei, Khan Saensokh, Phnom Penh, Cambodia');
 });
 
 test('maps: incomplete primary results use another readable result or real administrative names', async () => {

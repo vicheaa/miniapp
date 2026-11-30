@@ -2,6 +2,27 @@ purpose:
   stands_in_for: Central staff-order categories, products, order submission, employee order history, summary, media, and the Google Maps JavaScript/geocoding interface used by checkout.
   unblocks: Sales dashboard, catalog, and checkout date/location HTTP integration and mobile UI checks without credentials, Google charges, or real orders.
 assumptions:
+  - id: checkout-attachment-photo-sources
+    status: supported
+    claim: The checkout accepts camera and gallery files into the same draft and submits them through the existing multipart attachment flow.
+    reason: The camera input requests an image capture, the gallery input supports several images, and the Android WebView maps these requests to its native camera and photo picker.
+    verification: On 2026-11-29, a 390px Chromium run opened the three browser chooser modes and injected one camera image, two gallery images, and a browsed document. The existing Postman upload fixture returned 200 for one batch and order save returned 201 with all four public URLs. Canceling the attachment sheet left the draft empty. All 202 web tests passed. The browser run verified the chooser requests and upload path with fixture files. Native photo capture and gallery selection still require a device check.
+    source: src/pages/cart/AttachmentPickerSheet.tsx; src/pages/cart/CartSummaryPage.tsx; ../oml-central/lib/features/webview/presentation/super_app_webview.dart; postman/mocks/product-catalog/default.js; fingerprint checkout-attachment-photo-sources
+    updated_at: '2026-11-29'
+  - id: checkout-attachment-upload
+    status: supported
+    claim: Checkout uploads selected files as repeated multipart files parts and submits the returned publicUrl strings in the order's attachments array.
+    reason: The user supplied the Central upload request and response. The Central controller confirms the multipart field and array response. Checkout keeps successful upload URLs in the draft so an order retry can reuse them.
+    verification: On 2026-11-29, a 390px Chromium checkout run used the existing Postman catalog simulation with its new upload fixture. The upload 503 left the files selected and sent no order request. After removing the failing file, upload returned 200, order save returned 503, and retry saved the same two URLs with 201 and no additional upload. The local HTTP tests inspected multipart file contents, URL validation, and cancellation on session replacement. Separately, the SFA migration and order handler stored and serialized the URL array in SQLite and gave an existing order an empty array. Flutter analysis passed for the Android chooser hookup. Deployed services and the Android picker on a device were not exercised.
+    source: User Central attachment screenshot; src/services/api/order.ts; src/store/orderDraftStore.ts; src/pages/cart/CartSummaryPage.tsx; scripts/check-orders.test.js; postman/mocks/product-catalog/default.js; ../sfa-api/staff_order/migrations/0010_stafforder_attachments.py; fingerprint checkout-attachment-upload
+    updated_at: '2026-11-29'
+  - id: checkout-expected-date-and-remark
+    status: supported
+    claim: Checkout sends an expected delivery date as YYYY-MM-DD and a nonblank order-level remark as remark.
+    reason: Both inputs are optional. The picker selects a Cambodia calendar day, and checkout normalizes older timestamps to that calendar format. The order-level remark matches the SFA model and its 400-character limit.
+    verification: On 2026-11-29, Chromium exercised selection, clearing, reselection, and multiline remarks with the previous midnight timestamp format. The local order fixture returned both values, and a separate SQLite check covered storage, omission, and remark length. On 2026-11-30, a Postman simulation order returned 201 with delivery_date 2026-12-01 in the POST and detail response. The 209-test suite passed, including date-only JSON, normalization of older timestamps, date validation, blank-field omission, and Cambodia midnight rollover. The deployed services were not exercised.
+    source: src/pages/cart/CartSummaryPage.tsx; src/utils/delivery.ts; src/services/api/order.ts; scripts/check-orders.test.js; postman/mocks/product-catalog/default.js; ../sfa-api/staff_order/views.py; ../sfa-api/staff_order/models.py; fingerprint checkout-expected-date-and-remark
+    updated_at: '2026-11-30'
   - id: keyboard-bottom-action-opening-stability
     status: supported
     claim: View your Cart and Submit order hide before the first keyboard resize and remain hidden during software keyboard editing in the local iOS harness.
@@ -82,7 +103,8 @@ assumptions:
   - id: date-only-delivery-selection
     status: contradicted
     claim: Checkout initially selects Cambodia today, offers only dates on or after today, and submits midnight at +07:00 with no editable time.
-    reason: The initial-date requirement was superseded by the user's later request to make delivery_date optional; checkout now starts with an empty date. Historical basis retained here: the user replaced the earlier date/time selection with a date-only native-style sheet. The picker and payload builder reject supplied backdates; submission rechecks a supplied date so an open checkout cannot submit yesterday after midnight.
+    reason: >-
+      The initial-date requirement was superseded by the user's later request to make delivery_date optional; checkout now starts with an empty date. Historical basis retained here: the user replaced the earlier date/time selection with a date-only native-style sheet. The picker and payload builder reject supplied backdates; submission rechecks a supplied date so an open checkout cannot submit yesterday after midnight.
     verification: On 2026-11-11 all 95 tests passed and the production typecheck/build passed. Local mobile Chromium against the existing Postman simulation verified today's initial field, exactly three date wheels, restricted days/months/years, leap/month validity, Cancel and swipe dismissal, Done during pending scroll, Today resetting pending scroll, 280/390/768px bounds, and a clock advanced past midnight rejecting the stale date without a POST. The successful local fixture POST contained delivery_date 2026-11-12T00:00:00+07:00 with the original customer/email/phone/address/items and numeric map coordinates. The native-style sheet screenshot was inspected. No live Google key or real backend write was used.
     source: User date-only clarification dated 2026-11-11; src/pages/cart/DeliveryDateSheet.tsx; src/pages/cart/WheelPicker.tsx; src/components/ui/BottomSheet.tsx; src/pages/cart/CartSummaryPage.tsx; src/utils/delivery.ts; src/services/api/order.ts; scripts/check-checkout.test.js; scripts/check-orders.test.js; /private/tmp/miniapp-check-date-only.mjs; /tmp/miniapp-native-date-only-sheet.png; /tmp/miniapp-date-only-tests.log
     updated_at: '2026-11-11'
@@ -131,7 +153,8 @@ assumptions:
   - id: sales-dashboard
     status: contradicted
     claim: The supplied sales dashboard uses the SFA summary fields and a paginated Central history response filtered by the bridge user's staff_code, preserving leading zeros.
-    reason: Superseded by the user's later instruction on 2026-11-11 to remove staff_code from order-list requests; see history-without-staff-code. Historical basis retained here: the user supplied both endpoint contracts and a ten-order JSON attachment on 2026-11-11. The browser bridge returned staff_code 002330. Local summary and history fixtures modeled those samples; successful fixture submissions added a Pending history entry and updated the summary to exercise cache invalidation. Accepted was displayed as Accepted rather than Delivered.
+    reason: >-
+      Superseded by the user's later instruction on 2026-11-11 to remove staff_code from order-list requests; see history-without-staff-code. Historical basis retained here: the user supplied both endpoint contracts and a ten-order JSON attachment on 2026-11-11. The browser bridge returned staff_code 002330. Local summary and history fixtures modeled those samples; successful fixture submissions added a Pending history entry and updated the summary to exercise cache invalidation. Accepted was displayed as Accepted rather than Delivered.
     verification: On 2026-11-11, all 78 Node tests and the Node 26.13.0 production build passed. Real local HTTP tests cover SFA/Central routing, bearer auth, staff code 002330, page_size 20, subsequent pages, zero/empty responses, malformed envelopes, HTTP 503, cancellation, and Cambodia dates. The actual React app passed Chromium checks against this local Postman simulation for summary values 14/12/1/732, three recent orders, all ten supplied orders, iOS back icon, 280–768px widths, Khmer labels, and refresh to 15/13/1/733 plus the new order after a fixture submission. Additional browser response overrides tested Next/Previous with 21 modeled orders, summary failure/retry, empty history, and missing staff code without an unfiltered history request. Postman events confirmed summary/history requests, page 2 serialization, and order POST traffic. English and Khmer screenshots were inspected. The CLI strips trailing slashes when routing to its member, so the fixture accepts summary paths both ways; the frontend preserves the supplied trailing slash. The real APIs and installed device were not checked. Existing local mocks were reused; owner discovery was not repeated.
     source: User HomePage reference and endpoint samples dated 2026-11-11; supplied Pasted text.txt history attachment; src/pages/HomePage.tsx; src/pages/orders/OrderHistoryPage.tsx; src/hooks/useStaffOrderHistory.ts; src/services/api/order.ts; scripts/check-sales.test.js; postman/mocks/product-catalog/default.js; local browser script /private/tmp/miniapp-check-sales-browser.mjs and request log /tmp/miniapp-sales-simulation.ndjson
     updated_at: '2026-11-11'
@@ -142,6 +165,13 @@ assumptions:
     verification: On 2026-11-11, all 71 tests and the Node 26.13.0 production build passed. New real-local-HTTP tests verify JSON POST serialization, bearer auth, internal_code mapping, numeric quantities/prices, optional product metadata, validation, explicit success confirmation, persisted-cart clearing, HTTP and application rejections, duplicate-submit locking, and session replacement. A 390x844 Chromium run exercised the actual React form through Vite and this Postman simulation. The final browser run confirmed exact payload, required customer fields, order numbers 25 and 26, cart removal after success, HTTP 200 status error and HTTP 503 with retained cart/contact values, and manual resubmission. Request events confirmed each POST and response. Form and confirmation screenshots were inspected. Browser timing respected the existing 500ms navigation guard. No live order or installed-device check was performed.
     source: User staff-order-save request and response samples dated 2026-11-11; src/services/api/order.ts; src/store/orderDraftStore.ts; src/pages/cart/CartSummaryPage.tsx; scripts/check-orders.test.js; postman/mocks/product-catalog/default.js; local verification script /private/tmp/miniapp-check-order-browser.mjs and request log /tmp/miniapp-order-simulation.ndjson
     updated_at: '2026-11-11'
+  - id: staff-order-english-address
+    status: unknown
+    claim: The deployed staff-order save endpoint accepts and persists the address_en field.
+    reason: The local order fixture stores submitted address fields. Its behavior cannot establish the deployed gateway contract or database schema.
+    verification: On 2026-11-30, the actual resolver and draft store used the existing local Postman simulation. The log recorded Khmer and English geocoding for the same coordinates, an order POST with the corrected Khmer house label and English house and group numbers, and a detail GET returning both address fields. After a device payload showed an empty English field, local HTTP tests confirmed conversion of the reported Khmer address without Maps, acceptance of a manually entered English address, and rejection before POST when the client has no English address. A macOS WKWebView fixture confirmed autofill after an English ZERO_RESULTS response and saved a manual correction. A follow-up Postman run submitted the reported address with a synthetic order and confirmed both values in one POST with HTTP 201 and in the fixture detail response. No live order was submitted, and owner discovery was not repeated.
+    source: src/services/maps/googleMaps.ts; src/utils/deliveryAddress.ts; src/services/api/order.ts; scripts/check-maps.test.js; scripts/check-orders.test.js; postman/mocks/delivery-maps/default.js; postman/mocks/product-catalog/default.js; https://developers.google.com/maps/documentation/javascript/reference/geocoder#GeocoderRequest.language
+    updated_at: '2026-11-30'
   - id: catalog-error-presentation
     status: supported
     claim: Product and category errors display the API error message with its HTTP status instead of the fixed connection hint.
@@ -199,6 +229,18 @@ assumptions:
     source: vite.config.ts; src/services/api/category.ts; src/services/api/product.ts; scripts/check-products.test.js; local .env.dev configuration
     updated_at: '2026-11-06'
 fingerprints:
+  - id: checkout-attachment-photo-sources
+    date: '2026-11-29'
+    commit: Miniapp 0d68906 and SuperApp 5ea6f7a with working-tree attachment source and Android picker changes.
+    cli: Postman CLI 1.74.0, Node 26.13.0, local headless Chromium, and Flutter 3.47.7.
+  - id: checkout-attachment-upload
+    date: '2026-11-29'
+    commit: Miniapp 0d68906, SFA API 69ec7f54, and SuperApp 5ea6f7a with working-tree attachment changes.
+    cli: Postman CLI 1.74.0, Node 26.13.0, local headless Chromium, Django 5.0.14 with in-memory SQLite, and Flutter 3.47.7.
+  - id: checkout-expected-date-and-remark
+    date: '2026-11-29'
+    commit: Miniapp 0d68906484cb9204b4f8bf4e67f4e288618e75ac and SFA API 69ec7f5478ad6708a078f61eea8bb8d20be77d33, with working-tree edits for the checkout fields and API remark persistence.
+    cli: Postman CLI 1.74.0, Node 26.13.0, local headless Chromium, and Django 5.0.14 with in-memory SQLite.
   - id: fullscreen-location-recovery
     date: '2026-11-11'
     commit: Existing dirty working tree; replaced the location bottom sheet with a route, retained checkout details in memory, separated address lookup failures from map failures, added automatic device location and recentering, guarded stale lookups and geolocation responses, and extended the local maps fixture and regression tests.

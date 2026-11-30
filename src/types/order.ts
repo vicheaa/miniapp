@@ -5,7 +5,9 @@ export interface OrderCustomer {
   phone: string;
   email: string;
   address: string;
+  address_en?: string;
   delivery_date?: string | null;
+  remark?: string;
   latitude?: number | null;
   longitude?: number | null;
 }
@@ -37,6 +39,7 @@ export interface StaffOrderHistory extends OrderCustomer {
   staff_name: string;
   staff_code: string;
   status: string;
+  attachments?: string[];
   items: StaffOrderHistoryItem[];
 }
 
@@ -52,7 +55,6 @@ export interface StaffOrderDetailItem {
 
 export interface StaffOrderDetail extends Omit<StaffOrderHistory, 'items'> {
   items: StaffOrderDetailItem[];
-  delivery_date: string | null;
 }
 
 export interface StaffOrderDetailRecord extends Omit<StaffOrderDetail, 'items'> {
@@ -68,7 +70,13 @@ export interface OrderItem {
 }
 
 export interface SaveOrderPayload extends OrderCustomer {
+  address_en: string;
+  /** Delivery calendar date in YYYY-MM-DD format. */
+  delivery_date?: string;
+  latitude?: number;
+  longitude?: number;
   items: OrderItem[];
+  attachments?: string[];
 }
 
 export interface SaveOrderResponse {

@@ -21,6 +21,9 @@ try {
   const { useMiniAppStore: store } = await vite.ssrLoadModule('/src/store/miniAppStore.ts');
   const stats = async () => (await fetch(`${origin}/__fixture/stats`)).json();
   const detailPath = '/services/central/api/name/staff-order-detail/find';
+  const historyPath = '/services/central/api/name/staff-order-employee-order-history/find';
+  const productPath = '/services/central/api/name/staff-order-product/page';
+  const categoryPath = '/services/central/api/name/staff-order-category/list';
 
   async function scenario(refreshToken, run, initialAccessToken = 'expired-token') {
     let accessToken = initialAccessToken;
@@ -89,6 +92,23 @@ try {
   });
   await scenario('fixture-refresh-ok', async ({ api, refreshCalls }) => {
     const before = await stats();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const states = [];
+    const unsubscribe = client.getQueryCache().subscribe((event) => states.push(event.query.state.status));
+    try {
+      const history = await client.fetchQuery({ queryKey: ['order-history', 1], queryFn: ({ signal }) =>
+        api.get(historyPath, { query: { page: 1, page_size: 20 }, signal }) });
+      assert.deepEqual(history, { count: 0, results: [], page: '1', pageSize: '20' });
+      assert.equal(states.includes('error'), false);
+      assert.equal(refreshCalls(), 1);
+      const after = await stats();
+      assert.equal(after.refreshes - before.refreshes, 1);
+      assert.equal(after.protectedRequests - before.protectedRequests, 2);
+      console.log('PASS: the production order-history 500 recovers through one refresh and one replay with its original pagination.');
+    } finally { unsubscribe(); client.clear(); }
+  });
+  await scenario('fixture-refresh-ok', async ({ api, refreshCalls }) => {
+    const before = await stats();
     await assert.rejects(api.get(detailPath, { query: { always: 1 } }), (error) => error.status === 500);
     assert.equal(refreshCalls(), 1);
     const after = await stats();
@@ -109,7 +129,7 @@ try {
     })).toString('base64url')}.signature`;
     await scenario('fixture-refresh-ok', async ({ api, refreshCalls }) => {
       const before = await stats();
-      const operation = api.get(detailPath, { query: { id: 39, variant: 'internal-expired' } });
+      const operation = api.get(detailPath, { query: { id: 66, variant: 'internal-expired' } });
       if (expired) {
         assert.equal((await operation).authorized, true);
         assert.equal(refreshCalls(), 1);
@@ -119,11 +139,49 @@ try {
       }
       const after = await stats();
       assert.equal(after.refreshes - before.refreshes, expired ? 1 : 0);
-      assert.equal(after.protectedRequests - before.protectedRequests, expired ? 2 : 1);
-      console.log(`PASS: captured internal-token wrapper with ${expired ? 'expired' : 'valid'} user JWT: ${expired ? 'one automatic refresh and replay' : 'backend error preserved without user refresh'}.`);
+      assert.equal(after.protectedRequests - before.protectedRequests, 1);
+      console.log(`PASS: order detail with ${expired ? 'expired' : 'valid'} user JWT: ${expired ? 'refresh before one successful GET' : 'internal-service 500 preserved without refresh'}.`);
     }, initialToken);
   }
   const expiringOrderToken = `fixture.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 })).toString('base64url')}.signature`;
+  await scenario('fixture-refresh-ok', async ({ api, refreshCalls }) => {
+    const before = await stats();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const states = [];
+    const unsubscribe = client.getQueryCache().subscribe((event) => states.push(event.query.state.status));
+    try {
+      const [products, categories] = await Promise.all([
+        client.fetchQuery({ queryKey: ['products', '250'], queryFn: ({ signal }) =>
+          api.get(productPath, { query: { search_value: '250' }, signal }) }),
+        client.fetchQuery({ queryKey: ['categories'], queryFn: ({ signal }) => api.get(categoryPath, { signal }) }),
+      ]);
+      assert.equal(products.search, '250');
+      assert.deepEqual(categories.results, []);
+      assert.equal(states.includes('error'), false);
+      assert.equal(refreshCalls(), 1);
+      const after = await stats();
+      assert.equal(after.refreshes - before.refreshes, 1);
+      assert.equal(after.protectedRequests - before.protectedRequests, 2);
+      console.log('PASS: product search and categories wait for one refresh before their first GET; neither query enters error.');
+    } finally { unsubscribe(); client.clear(); }
+  }, expiringOrderToken);
+  const validCatalogToken = `fixture.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.signature`;
+  await scenario('fixture-refresh-ok', async ({ api, refreshCalls }) => {
+    for (const variant of ['service-error', 'internal-expired']) {
+      await assert.rejects(api.get(productPath, { query: { search_value: '250', variant } }), (error) => error.status === 500);
+    }
+    assert.equal(refreshCalls(), 0);
+    console.log('PASS: genuine catalog 500 and expired internal credential with a valid user JWT cause zero native refreshes.');
+  }, validCatalogToken);
+  await scenario('fixture-refresh-down', async ({ api, refreshCalls }) => {
+    const before = await stats();
+    await assert.rejects(api.get(detailPath, { query: { id: 66 } }), (error) => error.status === 401);
+    assert.equal(refreshCalls(), 1);
+    const after = await stats();
+    assert.equal(after.refreshes - before.refreshes, 1);
+    assert.equal(after.protectedRequests - before.protectedRequests, 0);
+    console.log('PASS: refresh HTTP 503 on order-read preflight prevents the GET.');
+  }, expiringOrderToken);
   const orderPath = '/services/central/api/name/staff-order-save/exec';
   const orderPayload = { phone: 'fixture-phone', items: [{ product_code: 'fixture-product', quantity: 20 }] };
   await scenario('fixture-refresh-ok', async ({ api, refreshCalls }) => {

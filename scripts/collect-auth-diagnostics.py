@@ -44,7 +44,7 @@ for line in logs.splitlines():
                 event[key] = raw[key]
         if raw.get('result') in results:
             event['result'] = raw['result']
-        if raw.get('reason') in {'http_401', 'sfa_expired', 'unrecognized'}:
+        if raw.get('reason') in {'http_401', 'sfa_expired', 'sfa_internal_expired', 'unrecognized'}:
             event['reason'] = raw['reason']
         indicators = raw.get('indicators')
         if isinstance(indicators, dict):

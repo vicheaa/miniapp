@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useMiniAppNavigation } from '../../components/MiniAppNavigation';
 import { useTranslation } from '../../hooks/useTranslation';
 import { useKeyboardPage } from '../../hooks/useKeyboardViewport';
 import { useOrderDraftStore } from '../../store/orderDraftStore';
-import { hasResolvedLocation, isCoordinateAddress, isPlusCodeAddress, loadGoogleMaps, mapCoordinates, onMapsAuthFailure, resolveLocationAddress, type DeliveryMap, type MapCircle, type MapPoint } from '../../services/maps/googleMaps';
+import { hasResolvedLocation, isCoordinateAddress, isPlusCodeAddress, loadGoogleMaps, mapCoordinates, onMapsAuthFailure, resolveLocationAddresses, type DeliveryMap, type MapCircle, type MapPoint } from '../../services/maps/googleMaps';
 import { validCoordinates } from '../../utils/delivery';
+import { englishAddressText, englishDeliveryAddress, normalizeDeliveryAddress } from '../../utils/deliveryAddress';
 import { emptyLocationAddressDetails } from '../../types/location';
 import Icon from '../product/component/Icon';
 
@@ -19,9 +20,15 @@ export default function LocationPage() {
   const details = useOrderDraftStore((state) => state.details);
   const savedLocationDetails = useOrderDraftStore((state) => state.locationDetails);
   const updateLocation = useOrderDraftStore((state) => state.updateLocation);
-  const [initial] = useState(() => ({ address: isCoordinateAddress(details.address) || isPlusCodeAddress(details.address) ? '' : details.address.replace(/ប្រទេស\s*កម្ពុជា\s*$/, 'ព្រះរាជាណាចក្រកម្ពុជា'), details: savedLocationDetails, point: validCoordinates(details.latitude, details.longitude) ? { lat: details.latitude!, lng: details.longitude! } : null }));
+  const [initial] = useState(() => ({
+    address: isCoordinateAddress(details.address) || isPlusCodeAddress(details.address) ? '' : normalizeDeliveryAddress(details.address).replace(/ប្រទេស\s*កម្ពុជា\s*$/, 'ព្រះរាជាណាចក្រកម្ពុជា'),
+    addressEn: details.address_en ?? '',
+    details: savedLocationDetails,
+    point: validCoordinates(details.latitude, details.longitude) ? { lat: details.latitude!, lng: details.longitude! } : null,
+  }));
   const host = useRef<HTMLDivElement>(null);
   const addressInput = useRef<HTMLTextAreaElement>(null);
+  const englishAddressInput = useRef<HTMLTextAreaElement>(null);
   const map = useRef<DeliveryMap | null>(null);
   const locate = useRef<(() => void) | null>(null);
   const generation = useRef(0);
@@ -37,22 +44,29 @@ export default function LocationPage() {
   const [, setAddressError] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [address, setAddress] = useState(initial.address);
+  const [mapAddressEn, setMapAddressEn] = useState('');
+  const [editedAddressEn, setEditedAddressEn] = useState<string | null>(initial.addressEn || null);
   const [addressDetails, setAddressDetails] = useState(initial.details ?? emptyLocationAddressDetails());
   const [point, setPoint] = useState<MapPoint | null>(initial.point);
+  const addressEn = editedAddressEn ?? englishDeliveryAddress(normalizeDeliveryAddress(address), mapAddressEn);
+  const confirmedAddressEn = englishAddressText(addressEn);
   const close = () => { if (route.state?.fromCart) navigateTo(-1); else navigateTo('/cart', true); };
 
   useLayoutEffect(() => {
-    const input = addressInput.current;
-    if (!input) return;
+    const inputs = [addressInput.current, englishAddressInput.current].filter((input) => input !== null);
     const resize = () => {
-      input.style.height = 'auto';
-      input.style.height = `${input.scrollHeight + 2}px`;
+      for (const input of inputs) {
+        input.style.height = 'auto';
+        input.style.height = `${input.scrollHeight + 2}px`;
+      }
     };
     resize();
     const observer = new ResizeObserver(resize);
-    if (input.parentElement) observer.observe(input.parentElement);
+    for (const input of inputs) {
+      if (input.parentElement) observer.observe(input.parentElement);
+    }
     return () => observer.disconnect();
-  }, [address]);
+  }, [address, addressEn]);
 
   useEffect(() => {
     let live = true;
@@ -84,7 +98,9 @@ export default function LocationPage() {
       let selectionNeeded = false;
       let lookupActive = false;
       // Recheck older addresses; Khmer text and prefixes do not prove the road is correct.
-      let last = initial.address.trim() && hasResolvedLocation(initial.details, initial.point) ? `${center.lat.toFixed(7)},${center.lng.toFixed(7)}` : '';
+      const initialResolved = hasResolvedLocation(initial.details, initial.point);
+      const initialKey = initial.point ? `${center.lat.toFixed(7)},${center.lng.toFixed(7)}` : '';
+      let last = initial.address && initial.addressEn && initialResolved ? initialKey : '';
       let circles: MapCircle[] = [];
       const select = (selected: MapPoint) => {
         if (!live || !validCoordinates(selected.lat, selected.lng)) return;
@@ -93,17 +109,22 @@ export default function LocationPage() {
         if (key === last) return;
         last = key;
         const request = ++generation.current;
-        const savedAddress = initial.point && key === `${initial.point.lat.toFixed(7)},${initial.point.lng.toFixed(7)}` ? initial.address : '';
+        const savedPoint = key === initialKey;
+        const savedAddress = savedPoint ? initial.address : '';
+        const savedAddressEn = savedPoint ? initial.addressEn : '';
         addressEdited.current = false;
         setPoint(selected);
         setAddress(savedAddress);
+        setMapAddressEn('');
+        setEditedAddressEn(savedAddressEn || null);
         setAddressDetails(emptyLocationAddressDetails());
         setAddressError(null);
         setResolving(true);
         lookupActive = true;
-        void resolveLocationAddress(geocoder, selected).then((result) => {
+        void resolveLocationAddresses(geocoder, selected).then((result) => {
           if (!live || request !== generation.current) return;
-          if (!addressEdited.current) setAddress(result.address || savedAddress);
+          if (!addressEdited.current && !(savedAddress && initialResolved)) setAddress(result.address || savedAddress);
+          setMapAddressEn(result.addressEn);
           setAddressDetails(result.details);
           setAddressError(result.errorStatus === 'REQUEST_DENIED' ? 'checkout.addressLookupDenied' : result.errorStatus ? 'checkout.addressUnavailable' : null);
           if (result.errorStatus) console.warn('Delivery address lookup failed:', result.errorStatus);
@@ -198,6 +219,23 @@ export default function LocationPage() {
     };
   }, [attempt, initial]);
 
+  function finishAddress(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    event.preventDefault();
+    event.currentTarget.blur();
+  }
+
+  function confirmLocation() {
+    if (!point || !confirmedAddressEn) return;
+    updateLocation({
+      address: normalizeDeliveryAddress(address),
+      address_en: confirmedAddressEn,
+      latitude: point.lat,
+      longitude: point.lng,
+    }, addressDetails);
+    close();
+  }
+
   return <main className="products-page keyboard-page location-page" aria-labelledby="location-title">
     <header className="products-header">
       <div className="products-toolbar">
@@ -222,7 +260,11 @@ export default function LocationPage() {
         {mapError && <div className="checkout-map-error" role="alert"><p>{t('checkout.mapUnavailable')}</p><button type="button" onClick={() => setAttempt((current) => current + 1)}>{t('global.retry')}</button></div>}
         <div className="location-selected-heading"><span className="location-selected-icon" aria-hidden="true"><Icon name="location" /></span><div><h2>{t('checkout.selectedLocation')}</h2>{point && <p className="checkout-map-coordinates">{mapCoordinates(point)}</p>}</div></div>
         {locationError && <p className="checkout-map-error" role="alert">{t(locationError)}</p>}
-        <label className="checkout-map-address">{t('orderDetails.address')}<textarea ref={addressInput} rows={2} name="street-address" enterKeyHint="done" autoComplete="street-address" autoCapitalize="sentences" onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) { event.preventDefault(); event.currentTarget.blur(); } }} value={address} disabled={!ready} placeholder={t(resolving ? 'checkout.findingAddress' : 'checkout.addressPlaceholder')} onChange={(event) => { addressEdited.current = true; locatingGeneration.current++; setLocating(false); setAddress(event.target.value); }} /></label>
+        <label className="checkout-map-address">{t('orderDetails.address')}<textarea ref={addressInput} rows={2} name="street-address" enterKeyHint="done" autoComplete="street-address" autoCapitalize="sentences" onKeyDown={finishAddress} value={address} disabled={!ready} placeholder={t(resolving ? 'checkout.findingAddress' : 'checkout.addressPlaceholder')} onChange={(event) => { addressEdited.current = true; locatingGeneration.current++; setLocating(false); setAddress(event.target.value); }} /></label>
+        {/* <label className="checkout-map-address">
+          <span>{t('checkout.englishAddress')} <span className="checkout-required" aria-hidden="true">*</span></span>
+          <textarea ref={englishAddressInput} rows={2} name="address_en" lang="en" enterKeyHint="done" autoComplete="off" autoCapitalize="sentences" onKeyDown={finishAddress} value={addressEn} required disabled={!ready} aria-invalid={Boolean(addressEn.trim() && !confirmedAddressEn)} placeholder={t(resolving ? 'checkout.findingAddress' : 'checkout.englishAddressPlaceholder')} onChange={(event) => { locatingGeneration.current++; setLocating(false); setEditedAddressEn(event.target.value); }} />
+        </label> */}
         {/* <dl className="location-address-details" aria-label={t('checkout.addressDetails')} aria-busy={resolving}>
           {(['province', 'district', 'commune', 'village'] as const).map((field) => <div key={field}><dt>{t(`checkout.${field}`)}</dt><dd>{addressDetails[field] || t(resolving ? 'global.loading' : 'checkout.addressDetailUnavailable')}</dd></div>)}
         </dl> */}
@@ -231,7 +273,7 @@ export default function LocationPage() {
       </div>
     </div>
     <footer className="cart-footer keyboard-bottom-actions">
-      <button type="button" className="cart-continue" disabled={!ready || moving || locating || resolving || !point || !address.trim() || isCoordinateAddress(address)} onClick={() => { if (point) { updateLocation({ address: address.trim(), latitude: point.lat, longitude: point.lng }, addressDetails); close(); } }}>{t('checkout.useLocation')}</button>
+      <button type="button" className="cart-continue" disabled={!ready || moving || locating || resolving || !point || !address.trim() || isCoordinateAddress(address) || !confirmedAddressEn} onClick={confirmLocation}>{t('checkout.useLocation')}</button>
     </footer>
   </main>;
 }

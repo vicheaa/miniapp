@@ -120,22 +120,11 @@ export function formatApiError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Compatibility with Central's FailedResponse wrapping an SFA auth rejection as HTTP 500. */
-function isExpiredSfaRead(error: ApiError, path: string, rejectedToken: string): boolean {
-  // Restrict recovery to known reads. A server failure during a write may follow a committed side effect.
-  if (error.status !== 500 || error.method !== 'GET' ||
-      !/^\/?services\/central\/api\/name\/staff-order-[^/?#]+\/(?:find|list|page)(?:\?|$)/.test(path) ||
-      !error.data || typeof error.data !== 'object') return false;
-  const indicators = inspectSfaAuthError(error.data);
-  return indicators.dataFailure && indicators.wrappedGet && indicators.sfaProxy &&
-    indicators.authenticationFailed && (indicators.expiredToken ||
-      // The captured deployment uses a different message for an internal credential.
-      // Recover only if our own access token is expired too; a valid-user service
-      // credential failure belongs to the backend, not native user authentication.
-      (indicators.internalMicroserviceExpired && (accessTokenLifetimeSeconds(rejectedToken) ?? Infinity) <= 0));
-}
+const staffOrderReadPath = /^\/?services\/central\/api\/name\/staff-order-[^/?#]+\/(?:find|list|page)(?:\?|$)/;
+const tokenRefreshWindowSeconds = 30;
+const refreshSessionMessage = 'Unable to refresh your session. Please reopen the miniapp and try again.';
 
-/** Refresh expiring write credentials before sending; recover rejected requests at most once. */
+/** Refresh expiring managed credentials; replay a rejected request at most once. */
 export function createApiClient({
   baseUrl = '',
   getToken = () => '',
@@ -192,6 +181,8 @@ export function createApiClient({
     const { query, headers: inputHeaders, body: inputBody, signal, timeoutMs = defaultTimeoutMs,
       responseType = 'json', auth = true, ...fetchOptions } = options;
     const url = requestUrl(baseUrl, path, query);
+    const isRead = method === 'GET' || method === 'HEAD';
+    const staffOrderRead = method === 'GET' && staffOrderReadPath.test(path);
     const requestId = ++requestSequence;
     const started = Date.now();
     let attempt = 1;
@@ -202,6 +193,17 @@ export function createApiClient({
         onAuthDiagnostic({ phase, requestId, method, path: path.split(/[?#]/, 1)[0],
           attempt, status, elapsedMs: Date.now() - started, ...details });
       } catch { /* Diagnostics must not interrupt authentication or HTTP. */ }
+    };
+    const recordAuthRejection = (failure: ApiError | null) => {
+      let reason: AuthDiagnosticEvent['reason'] = status === 401 ? 'http_401' : 'unrecognized';
+      const wrappedSfaRead = staffOrderRead && status === 500;
+      const indicators = failure && (wrappedSfaRead || onAuthDiagnostic) ? inspectSfaAuthError(failure.data) : undefined;
+      if (wrappedSfaRead && indicators?.dataFailure && indicators.wrappedGet && indicators.sfaProxy && indicators.authenticationFailed) {
+        if (indicators.expiredToken) reason = 'sfa_expired';
+        if (indicators.internalMicroserviceExpired) reason = 'sfa_internal_expired';
+      }
+      trace('auth_rejection', { reason, ...(indicators ? { indicators } : {}) });
+      return reason;
     };
     const controller = new AbortController();
     let transportController = new AbortController();
@@ -244,22 +246,27 @@ export function createApiClient({
         body = JSON.stringify(inputBody);
         if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
       }
-      // Central can wrap a downstream write's 401 as 500 with an empty body.
-      // Avoid sending an expired credential rather than replaying an ambiguous write.
-      // Match native's 30-second expiry window; opaque tokens retain status-based recovery.
-      const refreshBeforeWrite = managedAuth && method !== 'GET' && method !== 'HEAD' &&
-        (accessTokenLifetimeSeconds(token) ?? Infinity) <= 30;
-      if (refreshBeforeWrite) {
-        trace('auth_preflight', { accessTokenExpiresInSeconds: accessTokenLifetimeSeconds(token) });
+      // Central can obscure auth rejections behind a 500. Match the native expiry window.
+      const checkTokenExpiry = managedAuth && (refreshAuthToken !== undefined || staffOrderRead || !isRead);
+      const tokenLifetime = checkTokenExpiry ? accessTokenLifetimeSeconds(token) : null;
+      if (tokenLifetime !== null && tokenLifetime <= tokenRefreshWindowSeconds) {
+        trace('auth_preflight', { accessTokenExpiresInSeconds: tokenLifetime });
         startTimeout(authRefreshTimeoutMs);
-        const freshToken = await waitForRefresh(recoverToken(token, session, generation, trace), controller.signal);
+        let freshToken: string | null;
+        try {
+          freshToken = await waitForRefresh(recoverToken(token, session, generation, trace), controller.signal);
+        } catch (cause) {
+          if (timedOut && isRead) {
+            throw new ApiError(refreshSessionMessage, { kind: 'timeout', status: 401, url, method, cause });
+          }
+          throw cause;
+        }
         if (controller.signal.aborted) throw controller.signal.reason;
         if (getAuthSession() !== session) {
           throw new ApiError('The request was cancelled.', { kind: 'aborted', url, method });
         }
-        if (!freshToken || freshToken === token || (accessTokenLifetimeSeconds(freshToken) ?? Infinity) <= 30) {
-          throw new ApiError('Unable to refresh your session. Please reopen the miniapp and try again.',
-            { kind: 'http', status: 401, url, method });
+        if (!freshToken || freshToken === token || (accessTokenLifetimeSeconds(freshToken) ?? Infinity) <= tokenRefreshWindowSeconds) {
+          throw new ApiError(refreshSessionMessage, { kind: 'http', status: 401, url, method });
         }
         token = freshToken;
         // A later real 401 still deserves one reactive refresh, even if this
@@ -279,11 +286,11 @@ export function createApiClient({
       const directUnauthorized = status === 401 && canRecover;
       // A 401 header is sufficient to refresh. Its body may be delayed or never finish.
       let failure = response.ok || directUnauthorized ? null : await responseError(response, url, method);
-      if (!response.ok) trace('auth_rejection', {
-        reason: status === 401 ? 'http_401' : failure && isExpiredSfaRead(failure, path, token) ? 'sfa_expired' : 'unrecognized',
-        ...(failure ? { indicators: inspectSfaAuthError(failure.data) } : {}),
-      });
-      if (directUnauthorized || (failure && isExpiredSfaRead(failure, path, token) && canRecover)) {
+      const rejection = response.ok ? undefined : recordAuthRejection(failure);
+      // An internal credential failure only warrants user refresh if our access token has expired as well.
+      const expiredUserToken = rejection === 'sfa_expired' ||
+        (rejection === 'sfa_internal_expired' && (accessTokenLifetimeSeconds(token) ?? Infinity) <= 0);
+      if (directUnauthorized || (expiredUserToken && canRecover)) {
         const unauthorized = failure ? Promise.resolve(failure) : responseError(response, url, method).catch(() =>
           new ApiError('Your session has expired. Please sign in again.', { kind: 'http', status: 401, url, method }));
         const originalError = async () => {
@@ -320,6 +327,7 @@ export function createApiClient({
         status = response.status;
         trace('response', onAuthDiagnostic ? { accessTokenExpiresInSeconds: accessTokenLifetimeSeconds(freshToken) } : {});
         failure = response.ok ? null : await responseError(response, url, method);
+        if (failure && onAuthDiagnostic) recordAuthRejection(failure);
       }
       if (failure) throw failure;
       if (method === 'HEAD' || status === 204 || status === 205) { trace('request_end', { result: 'success' }); return undefined; }

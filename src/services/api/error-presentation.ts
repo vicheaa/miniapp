@@ -13,6 +13,7 @@ export function requestErrorPresentation(error: unknown, context: 'read' | 'subm
   // A transport failure or server error doesn't establish whether a write saved.
   const checkOrders = context === 'submit' && ['network', 'timeout', 'server'].includes(reason);
   return {
+    reason,
     titleKey: `errors.${checkOrders ? 'orderUnconfirmed' : reason}Title`,
     messageKey: `errors.${checkOrders ? 'orderUnconfirmed' : reason}Message`,
     checkOrders,

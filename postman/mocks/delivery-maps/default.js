@@ -8,6 +8,13 @@ const addressComponents = [
   { long_name: 'Phnom Penh Thmei', types: ['administrative_area_level_3', 'political'] },
   { long_name: 'Fixture village', types: ['administrative_area_level_4', 'political'] },
 ];
+const khmerAddress = 'ផ្លូវ ៥៩៨, សង្កាត់ភ្នំពេញថ្មី, ខណ្ឌសែនសុខ, រាជធានីភ្នំពេញ, ព្រះរាជាណាចក្រកម្ពុជា';
+const khmerNames = ['រាជធានីភ្នំពេញ', 'ខណ្ឌសែនសុខ', 'សង្កាត់ភ្នំពេញថ្មី', 'ភូមិសាកល្បង'];
+const khmerComponents = [
+  ...addressComponents.map((component, index) => ({ ...component, long_name: khmerNames[index] })),
+  { long_name: 'ផ្លូវ ៥៩៨', types: ['route'] },
+  { long_name: 'កម្ពុជា', types: ['country', 'political'] },
+];
 function json(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
   res.end(JSON.stringify(value));
@@ -27,11 +34,17 @@ http.createServer((req, res) => {
     if (url.searchParams.get('address') === '__empty__') return json(res, 200, { status: 'ZERO_RESULTS', results: [] });
     const lat = Number(url.searchParams.get('lat') ?? 11.595);
     const lng = Number(url.searchParams.get('lng') ?? 104.89);
+    const khmer = url.searchParams.get('language') === 'km';
+    const result = {
+      formatted_address: khmer ? khmerAddress : 'St.598, Kh.Sen Sok, Phnom Penh',
+      address_components: khmer ? khmerComponents : addressComponents,
+      geometry: { location: { lat, lng } },
+    };
     if (url.searchParams.has('lat') && (reverseStatus !== 'OK' || reverseDelay)) {
       const status = reverseStatus;
-      return setTimeout(() => json(res, 200, { status, results: status === 'OK' ? [{ formatted_address: 'St.598, Kh.Sen Sok, Phnom Penh', address_components: addressComponents, geometry: { location: { lat, lng } } }] : [] }), reverseDelay);
+      return setTimeout(() => json(res, 200, { status, results: status === 'OK' ? [result] : [] }), reverseDelay);
     }
-    return json(res, 200, { status: 'OK', results: [{ formatted_address: 'St.598, Kh.Sen Sok, Phnom Penh', address_components: addressComponents, geometry: { location: { lat, lng } } }] });
+    return json(res, 200, { status: 'OK', results: [result] });
   }
   if (url.pathname === '/sdk.js') {
     const origin = url.searchParams.get('origin');
@@ -59,6 +72,7 @@ http.createServer((req, res) => {
       class Geocoder {
         geocode(request, callback) {
           const params = new URLSearchParams(request.location ? { lat: request.location.lat, lng: request.location.lng } : { address: request.address });
+          if (request.language) params.set('language', request.language);
           fetch(origin + '/geocode?' + params).then((response) => response.json()).then((body) => callback(body.results.map((result) => ({ ...result, geometry: { location: latLng(result.geometry.location) } })), body.status)).catch(() => callback([], 'ERROR'));
         }
       }

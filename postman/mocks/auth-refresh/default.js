@@ -51,25 +51,41 @@ http.createServer(async (req, res) => {
       if (data.refresh_token === 'fixture-refresh-slow') await new Promise((resolve) => setTimeout(resolve, 11_000));
       return json(res, 200, { access_token: data.refresh_token === 'fixture-refresh-rotated' ? 'fresh-token-next' : 'fresh-token', refresh_token: 'fixture-refresh-rotated', token_type: 'Bearer', expires_in: 300 });
     }
-    const sfaRead = path === '/services/central/api/name/staff-order-detail/find';
-    if (req.method === 'GET' && (sfaRead || ['/protected', '/central/api/me'].includes(path))) {
+    const detailRead = path === '/services/central/api/name/staff-order-detail/find';
+    const historyRead = path === '/services/central/api/name/staff-order-employee-order-history/find';
+    const catalogRead = path === '/services/central/api/name/staff-order-product/page' ||
+      path === '/services/central/api/name/staff-order-category/list';
+    if (req.method === 'GET' && (detailRead || historyRead || catalogRead || ['/protected', '/central/api/me'].includes(path))) {
       protectedRequests++;
       if (req.headers.authorization !== 'Bearer fresh-token' || url.searchParams.has('always')) {
-        if (sfaRead) {
+        if (historyRead) {
+          const upstream = { status: 401, title: 'Unauthorized', message: 'Token has expired.', request_id: 'fixture-request' };
+          return json(res, 500, { status: 550, error: 'Data failure',
+            message: `[401 Unauthorized] during [GET] to [http://sfa/mobile/staff-order/staff/000001/?${url.searchParams}] [SFAApiProxy#staffOrders(String,int,int)]: [${JSON.stringify(upstream)}]`,
+          });
+        }
+        if (catalogRead && url.searchParams.get('variant') !== 'internal-expired') {
+          return json(res, 500, { error: 'Data failure', message: 'Fixture catalog failed' });
+        }
+        if (detailRead || catalogRead) {
           const upstream = { message: 'Unauthorized', title: 'Unauthorized', ex: {
             message: url.searchParams.get('variant') === 'internal-expired'
               ? 'Internal microservice token has expired.' : 'Token has expired.', code: 'authentication_failed',
           } };
+          const target = detailRead ? 'staff-order-detail/32/' : 'product/page/';
+          const proxyMethod = detailRead ? 'staffOrderDetail(Long)' : 'staffOrderProducts()';
           return json(res, 500, {
             timestamp: '2026-11-12T01:24:00Z', status: 550, error: 'Data failure',
-            message: `[401 Unauthorized] during [GET] to [http://sfa/mobile/staff-order-detail/32/] [SFAApiProxy#staffOrderDetail(Long)]: [${JSON.stringify(upstream)}]`,
+            message: `[401 Unauthorized] during [GET] to [http://sfa/mobile/${target}] [SFAApiProxy#${proxyMethod}]: [${JSON.stringify(upstream)}]`,
           });
         }
         return json(res, 401, { message: 'Original API unauthorized', code: 'expired_access_token' });
       }
+      if (historyRead) return json(res, 200, { count: 0, results: [], page: url.searchParams.get('page'), pageSize: url.searchParams.get('page_size') });
+      if (catalogRead) return json(res, 200, { count: 0, results: [], search: url.searchParams.get('search_value') });
       return json(res, 200, {
         username: 'fixture-user', roles: ['ROLE_USER'], authorized: true,
-        ...(sfaRead ? { id: Number(url.searchParams.get('id') || 32), items: [] } : {}),
+        ...(detailRead ? { id: Number(url.searchParams.get('id') || 32), items: [] } : {}),
       });
     }
     if (req.method === 'GET' && path === '/__fixture/stats') return json(res, 200, { refreshes, protectedRequests, orderRequests, savedOrders });

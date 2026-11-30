@@ -5,13 +5,18 @@ import type { PaginatedResponse } from '../../types/pagination';
 import type { StaffOrderDetail, StaffOrderDetailRecord } from '../../types/order';
 import { normalizeProduct } from './product';
 import { deliveryIso, deliveryParts, isBackdatedDelivery, validCoordinates, validDeliveryDate } from '../../utils/delivery';
+import { englishAddressText, englishDeliveryAddress, normalizeDeliveryAddress } from '../../utils/deliveryAddress';
+
+export const MAX_ORDER_REMARK_LENGTH = 400;
 
 const validationMessages = {
   phoneRequired: 'Enter the phone number.',
   locationRequired: 'Select the delivery location.',
   invalidLocation: 'Select a valid delivery location.',
+  englishAddressRequired: 'Open Location and enter the delivery address in English.',
   invalidDeliveryDate: 'Select a valid delivery date.',
   pastDeliveryDate: 'Delivery date cannot be before today.',
+  remarkTooLong: `Remark cannot exceed ${MAX_ORDER_REMARK_LENGTH} characters.`,
   empty: 'Your cart is empty.',
   invalidItem: 'A cart item has an invalid product code, quantity, or price. Please remove it and add it again.',
 };
@@ -57,6 +62,32 @@ export class OrderValidationError extends Error {
   }
 }
 
+export class OrderAttachmentUploadError extends Error {
+  constructor(cause: unknown) {
+    super('Could not upload order attachments.', { cause });
+    this.name = 'OrderAttachmentUploadError';
+  }
+}
+
+export async function uploadOrderAttachments(files: File[], signal?: AbortSignal): Promise<string[]> {
+  const form = new FormData();
+  for (const file of files) form.append('files', file);
+
+  try {
+    const uploads = await api.post<{ publicUrl?: unknown }[]>('/services/central/api/upload/multi', form, { signal, timeoutMs: 120_000 });
+    if (!Array.isArray(uploads) || uploads.length !== files.length) throw new Error('Incomplete attachment upload response.');
+    return uploads.map((upload) => {
+      const publicUrl = upload?.publicUrl;
+      if (typeof publicUrl !== 'string' || !['http:', 'https:'].includes(new URL(publicUrl).protocol)) {
+        throw new Error('Invalid attachment URL.');
+      }
+      return publicUrl;
+    });
+  } catch (error) {
+    throw new OrderAttachmentUploadError(error);
+  }
+}
+
 export function buildOrderPayload(details: OrderCustomer, selected: DraftItem[], now = new Date()): SaveOrderPayload {
   const customer = details.customer?.trim();
   const phone = details.phone.trim();
@@ -66,11 +97,17 @@ export function buildOrderPayload(details: OrderCustomer, selected: DraftItem[],
   if (rawDeliveryDate && !validDeliveryDate(rawDeliveryDate)) throw new OrderValidationError('invalidDeliveryDate');
   const delivery_date = rawDeliveryDate ? deliveryIso(deliveryParts(rawDeliveryDate)) : undefined;
   if (delivery_date && isBackdatedDelivery(delivery_date, now)) throw new OrderValidationError('pastDeliveryDate');
+  const remark = details.remark?.trim();
+  if (remark && remark.length > MAX_ORDER_REMARK_LENGTH) throw new OrderValidationError('remarkTooLong');
+  const address = normalizeDeliveryAddress(details.address);
+  const address_en = englishAddressText(details.address_en ?? '') || englishDeliveryAddress(address, '');
+  if (!address_en) throw new OrderValidationError('englishAddressRequired');
   const hasCoordinates = details.latitude != null || details.longitude != null;
   if (hasCoordinates && !validCoordinates(details.latitude, details.longitude)) throw new OrderValidationError('invalidLocation');
   return {
-    ...(customer ? { customer } : {}), phone, email: details.email.trim(), address: details.address.trim(),
+    ...(customer ? { customer } : {}), phone, email: details.email.trim(), address, address_en,
     ...(delivery_date ? { delivery_date } : {}),
+    ...(remark ? { remark } : {}),
     ...(hasCoordinates ? { latitude: details.latitude!, longitude: details.longitude! } : {}),
     items: selected.map(({ product, quantity }) => {
       const product_code = product.internal_code?.trim();

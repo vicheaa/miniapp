@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from '../hooks/useTranslation';
 import { NavigationLink, useMiniAppNavigation } from '../components/MiniAppNavigation';
 import { useStaffOrderHistory } from '../hooks/useStaffOrderHistory';
+import { requestErrorPresentation } from '../services/api/error-presentation';
 import { getStaffOrderSummary } from '../services/api/order';
 import { useMiniAppStore } from '../store/miniAppStore';
 import OrderCards, { OrderCardsSkeleton } from './orders/OrderCards';
@@ -18,6 +19,15 @@ export default function HomePage() {
     queryKey: ['staff-orders', 'summary', sessionVersion],
     queryFn: ({ signal }) => getStaffOrderSummary(signal),
   });
+  const sharedSessionError = summary.isError && history.isError &&
+    requestErrorPresentation(summary.error).reason === 'session' &&
+    requestErrorPresentation(history.error).reason === 'session';
+
+  function retrySales() {
+    void summary.refetch();
+    void history.refetch();
+  }
+
   const metrics = [
     { field: 'total_requests', label: 'totalOrders', tone: 'default' },
     { field: 'pending_requests', label: 'pendingOrders', tone: 'pending' },
@@ -35,8 +45,9 @@ export default function HomePage() {
       </header>
       <div className="sales-content">
         {closeError && <OrdersError error={closeError} retry={exitMiniApp} />}
+        {sharedSessionError && <OrdersError error={summary.error} retry={retrySales} />}
         <section aria-label={t('home.summary')} aria-busy={summary.isFetching}>
-          {summary.isError && <OrdersError error={summary.error} retry={() => void summary.refetch()} />}
+          {summary.isError && !sharedSessionError && <OrdersError error={summary.error} retry={() => void summary.refetch()} />}
           <dl className="sales-summary">
             {metrics.map(({ field, label, tone }) => (
               <div className="sales-metric" key={field} data-tone={tone}>
@@ -47,8 +58,16 @@ export default function HomePage() {
           </dl>
         </section>
         <section className="sales-recent" aria-labelledby="recent-orders-title" aria-busy={history.isFetching}>
-          <div className="sales-section-heading"><h2 id="recent-orders-title">{t('home.recentOrders')}</h2><NavigationLink to="/orders">{t('home.seeAll')}<Icon name="chevron-right" /></NavigationLink></div>
-          {history.isError ? <OrdersError error={history.error} retry={() => void history.refetch()} /> : history.isPending ? <OrderCardsSkeleton /> : <OrderCards orders={history.data.results.slice(0, 3)} />}
+          <div className="sales-section-heading">
+            <h2 id="recent-orders-title">{t('home.recentOrders')}</h2>
+            <NavigationLink to="/orders" className='text-red-600 text-underline'>
+              {t('home.seeAll')}
+              <Icon name="chevron-right" />
+            </NavigationLink>
+          </div>
+          {history.isError ? (
+            !sharedSessionError && <OrdersError error={history.error} retry={() => void history.refetch()} />
+          ) : history.isPending ? <OrderCardsSkeleton /> : <OrderCards orders={history.data.results.slice(0, 3)} />}
         </section>
       </div>
       <div className="sales-actions"><NavigationLink to="/products" className="sales-new-order"><Icon name="plus" />{t('products.title')}</NavigationLink></div>

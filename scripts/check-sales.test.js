@@ -164,6 +164,7 @@ test('sales HTTP: errors remain visible and cancellation reaches fetch', async (
 
 test('sales presentation: dates use Cambodia time and statuses retain their real meaning', () => {
   assert.equal(presentation.orderDate(order.created_date, 'en'), '10 Nov 2026');
+  assert.equal(presentation.orderDate('2026-11-11', 'en'), '11 Nov 2026');
   assert.equal(presentation.orderDate('2026-11-10T19:30:00Z', 'en'), '11 Nov 2026');
   assert.equal(presentation.orderDate('invalid', 'en'), '—');
   assert.ok(presentation.orderDate(order.created_date, 'km'));
