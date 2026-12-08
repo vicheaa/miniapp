@@ -1,6 +1,6 @@
 import { api } from './request';
 import type { DraftItem } from '../../store/orderDraftStore';
-import type { OrderCustomer, SaveOrderPayload, SaveOrderResponse, StaffOrderSummary, StaffOrderHistory } from '../../types/order';
+import type { OrderCustomer, SaveOrderPayload, SaveOrderResponse, StaffOrderSummary, StaffOrderHistory, StaffOrderSummaryRecord } from '../../types/order';
 import type { PaginatedResponse } from '../../types/pagination';
 import type { StaffOrderDetail, StaffOrderDetailRecord } from '../../types/order';
 import { normalizeProduct } from './product';
@@ -36,12 +36,17 @@ export async function getStaffOrderDetail(id: number, signal?: AbortSignal): Pro
 }
 
 export async function getStaffOrderSummary(signal?: AbortSignal): Promise<StaffOrderSummary> {
-  const response = await api.get<StaffOrderSummary>('/services/central/api/name/staff-order-summary/find', { signal });
+  const response = await api.get<StaffOrderSummaryRecord>('/services/central/api/name/staff-order-summary/find', { signal });
+  const caseTotal = response?.total_items_case;
+  const summary = response && caseTotal !== undefined && {
+    ...response,
+    total_items_case: caseTotal ?? 0,
+  };
   const fields = ['total_requests', 'pending_requests', 'accepted_requests', 'total_items_case'] as const;
-  if (!response || fields.some((field) => typeof response[field] !== 'number' || !Number.isFinite(response[field]) || response[field] < 0)) {
+  if (!summary || fields.some((field) => typeof summary[field] !== 'number' || !Number.isFinite(summary[field]) || summary[field] < 0)) {
     throw new Error('Invalid order summary response.');
   }
-  return response;
+  return summary;
 }
 
 export async function getStaffOrderHistory(page = 1, signal?: AbortSignal): Promise<PaginatedResponse<StaffOrderHistory>> {

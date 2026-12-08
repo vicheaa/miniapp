@@ -19,6 +19,10 @@ export interface StaffOrderSummary {
   total_items_case: number;
 }
 
+export interface StaffOrderSummaryRecord extends Omit<StaffOrderSummary, 'total_items_case'> {
+  total_items_case?: number | null;
+}
+
 export interface StaffOrderHistoryItem {
   id: number;
   product_id: number | null;
