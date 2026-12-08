@@ -66,7 +66,7 @@ export default function DevPanel({ superApp, authToken, onSaveToken }: DevPanelP
               fontSize: '11px',
               backgroundColor: myRequest ? '#10b981' : '#374151',
               color: '#fff',
-              fontWeight: 600,
+              fontWeight: 500,
             }}
           >
             myRequest: {myRequest ? 'TRUE' : 'FALSE'}
@@ -107,7 +107,7 @@ export default function DevPanel({ superApp, authToken, onSaveToken }: DevPanelP
                 color: myRequest ? '#34d399' : '#cbd5e0',
                 cursor: 'pointer',
                 fontSize: '12px',
-                fontWeight: 600,
+                fontWeight: 500,
                 transition: 'all 0.2s',
               }}
             >
@@ -182,7 +182,6 @@ const styles: Record<string, React.CSSProperties> = {
     zIndex: 9999,
     width: '90%',
     maxWidth: '440px',
-    fontFamily: "'Kantumruy Pro', sans-serif",
   },
   pillBtn: {
     display: 'flex',
@@ -196,7 +195,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '30px',
     color: '#93c5fd',
     fontSize: '12.5px',
-    fontWeight: 600,
+    fontWeight: 500,
     cursor: 'pointer',
     boxShadow: '0 4px 20px rgba(0, 0, 0, 0.3)',
     transition: 'all 0.2s',
@@ -220,7 +219,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   panelTitle: {
     fontSize: '14px',
-    fontWeight: 700,
+    fontWeight: 600,
     color: '#e2e8f0',
   },
   closeBtn: {
@@ -250,7 +249,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   label: {
     fontSize: '12px',
-    fontWeight: 600,
+    fontWeight: 500,
     color: '#cbd5e0',
   },
   inputRow: {
@@ -266,7 +265,6 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
     fontSize: '12px',
     outline: 'none',
-    fontFamily: 'monospace',
   },
   saveBtn: {
     background: '#4361ee',
@@ -275,7 +273,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     padding: '8px 14px',
     fontSize: '12px',
-    fontWeight: 600,
+    fontWeight: 500,
     cursor: 'pointer',
     transition: 'background 0.2s',
   },
@@ -297,7 +295,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '8px',
     padding: '8px',
     fontSize: '11px',
-    fontWeight: 500,
+    fontWeight: 400,
     cursor: 'pointer',
     transition: 'all 0.2s',
   },

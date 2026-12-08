@@ -1,6 +1,8 @@
 const plugin = require('tailwindcss/plugin');
 const animate = require('tailwindcss-animate');
 
+const appFonts = ['Kantumruy Pro', 'Inter', 'sans-serif'];
+
 const variableColor = (name) => ({ opacityValue }) => opacityValue === undefined
   ? `var(--${name})`
   : `rgba(var(--${name}-rgb), calc(var(--${name}-alpha, 1) * ${opacityValue}))`;
@@ -11,7 +13,7 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
-      fontFamily: { sans: ['Kantumruy Pro', 'sans-serif'], heading: ['Kantumruy Pro', 'sans-serif'] },
+      fontFamily: { sans: appFonts, heading: appFonts },
       colors: {
         'sidebar-ring': variableColor('sidebar-ring'),
         'sidebar-border': variableColor('sidebar-border'),

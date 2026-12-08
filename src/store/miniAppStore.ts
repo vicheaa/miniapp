@@ -24,7 +24,9 @@ interface MiniAppStore {
 export const useMiniAppStore = create<MiniAppStore>((set) => ({
   superApp: null,
   authToken: '',
-  setSuperApp: (bridge) => set({ superApp: bridge }),
+  setSuperApp: (bridge) => set((state) => (
+    state.superApp === bridge ? state : { superApp: bridge, authToken: '' }
+  )),
   setAuthToken: (token) => set({ authToken: token }),
 
   language: 'en',

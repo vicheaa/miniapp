@@ -118,7 +118,7 @@ export default function FmaNCMRequestActions({
             type="button"
             disabled={isClaiming}
             onClick={handleClaimToggle}
-            className="flex-1 py-2.5 px-2 rounded-md border border-gray-200 text-gray-700 text-[12px] font-bold cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
+            className="flex-1 py-2.5 px-2 rounded-md border border-gray-200 text-gray-700 text-[12px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
           >
             {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
           </button>
@@ -129,8 +129,8 @@ export default function FmaNCMRequestActions({
               disabled={isClaiming}
               onClick={() => openAction(action)}
               className={action.name.toLowerCase() === 'reject'
-                ? 'flex-1 py-2.5 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-bold cursor-pointer text-center truncate disabled:opacity-50'
-                : 'flex-1 py-2.5 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-bold cursor-pointer text-center truncate disabled:opacity-50'}
+                ? 'flex-1 py-2.5 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate disabled:opacity-50'
+                : 'flex-1 py-2.5 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-medium cursor-pointer text-center truncate disabled:opacity-50'}
             >
               {action.name}
             </button>
@@ -144,7 +144,7 @@ export default function FmaNCMRequestActions({
           style={viewportHeight ? { maxHeight: `${viewportHeight * 0.92}px` } : undefined}
         >
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-            <DrawerTitle className="text-[16px] font-bold">
+            <DrawerTitle className="text-[16px] font-semibold">
               {selectedTask.taskName || currentAction?.name || 'Approval'}
             </DrawerTitle>
             <DrawerDescription className="sr-only">
@@ -173,7 +173,7 @@ export default function FmaNCMRequestActions({
                 >
                   <span className="flex items-center gap-2">
                     <ChevronDown size={16} className={`text-gray-500 transition-transform duration-200 ${isActivitiesExpanded ? '' : '-rotate-90'}`} />
-                    <span className="text-[13px] font-semibold text-gray-700">Activities</span>
+                    <span className="text-[13px] font-medium text-gray-700">Activities</span>
                   </span>
                 </button>
                 {isActivitiesExpanded && (
@@ -186,11 +186,11 @@ export default function FmaNCMRequestActions({
                         <div className="absolute left-0 top-1.5 w-2.5 h-2.5 rounded-full bg-[#1b2e4b] ring-4 ring-gray-100" />
                         <div className="flex-1 min-w-0">
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <span className="text-[13px] font-bold text-gray-800">{activity.taskName}</span>
+                            <span className="text-[13px] font-semibold text-gray-800">{activity.taskName}</span>
                             <span className="text-[11.5px] text-gray-500">{formatDateTimeCompact(activity.actionDate)}</span>
                           </div>
                           <span className="text-[12.5px] text-gray-500 mt-1 block">
-                            {activity.action} by <span className="font-semibold text-gray-700">{activity.actionBy}</span>
+                            {activity.action} by <span className="font-medium text-gray-700">{activity.actionBy}</span>
                           </span>
                           {activity.comment && (
                             <div className="text-[12.5px] text-gray-600 mt-1.5 leading-relaxed whitespace-pre-wrap break-words">{activity.comment}</div>
@@ -205,7 +205,7 @@ export default function FmaNCMRequestActions({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="ncm-action-comment" className="text-[13px] font-bold text-gray-800 flex items-center gap-0.5">
+                <label htmlFor="ncm-action-comment" className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
                   <span className="text-red-500" aria-hidden="true">*</span> Comment
                 </label>
                 <textarea
@@ -221,11 +221,11 @@ export default function FmaNCMRequestActions({
 
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-bold text-gray-800">Attachments</span>
-                  <span className="text-[11px] text-gray-400 font-medium">{files.length} file(s) chosen</span>
+                  <span className="text-[13px] font-semibold text-gray-800">Attachments</span>
+                  <span className="text-[11px] text-gray-400">{files.length} file(s) chosen</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-semibold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
                     <Upload className="w-4 h-4 text-gray-500" /> Add Files
                     <input
                       type="file"
@@ -244,7 +244,7 @@ export default function FmaNCMRequestActions({
                   <div className="grid grid-cols-1 gap-2 mt-1">
                     {files.map((file, index) => (
                       <div key={index} className="flex items-center justify-between p-2 rounded-lg border border-gray-100 bg-gray-50 text-[12px] text-gray-600 min-w-0">
-                        <span className="truncate font-medium pr-4">{file.name}</span>
+                        <span className="truncate pr-4">{file.name}</span>
                         <button
                           type="button"
                           disabled={isSubmitting}
@@ -263,13 +263,13 @@ export default function FmaNCMRequestActions({
             </div>
 
             <div className="flex items-center justify-between gap-2 px-4 py-4 border-t border-gray-100 bg-gray-50 shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <button type="button" disabled={isSubmitting} onClick={closeAction} className="flex-1 px-2 py-2.5 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-bold active:bg-gray-100 cursor-pointer text-center disabled:opacity-50">
+              <button type="button" disabled={isSubmitting} onClick={closeAction} className="flex-1 px-2 py-2.5 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-medium active:bg-gray-100 cursor-pointer text-center disabled:opacity-50">
                 Cancel
               </button>
-              <button type="button" disabled={isSubmitting} onClick={resetForm} className="flex-1 px-2 py-2.5 rounded-md border border-red-500 bg-white text-red-500 text-[12.5px] font-bold active:bg-gray-100 cursor-pointer text-center disabled:opacity-50">
+              <button type="button" disabled={isSubmitting} onClick={resetForm} className="flex-1 px-2 py-2.5 rounded-md border border-red-500 bg-white text-red-500 text-[12.5px] font-medium active:bg-gray-100 cursor-pointer text-center disabled:opacity-50">
                 Reset
               </button>
-              <button type="submit" disabled={isSubmitting} className="flex-[1.5] px-2 py-2.5 rounded-md bg-[#063E89] text-white text-[12.5px] font-bold shadow-sm active:scale-[0.98] cursor-pointer text-center flex items-center justify-center gap-1 disabled:opacity-50">
+              <button type="submit" disabled={isSubmitting} className="flex-[1.5] px-2 py-2.5 rounded-md bg-[#063E89] text-white text-[12.5px] font-medium shadow-sm active:scale-[0.98] cursor-pointer text-center flex items-center justify-center gap-1 disabled:opacity-50">
                 {isSubmitting ? <><Loader2 className="animate-spin h-3.5 w-3.5" /> Submitting</> : 'Submit'}
               </button>
             </div>

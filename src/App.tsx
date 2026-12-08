@@ -13,6 +13,8 @@ import ErrorState from './components/ui/ErrorState';
 import { safeStorage } from './lib/safe-storage';
 import { withTimeout } from './lib/with-timeout';
 
+const signInError = 'The Super App could not sign you in. Please close the miniapp and open it again.';
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -44,7 +46,13 @@ export default function App() {
   useEffect(() => {
     if (superApp) {
       let cancelled = false;
+      let receivedTokenUpdate = false;
+      const previousBridge = useMiniAppStore.getState().superApp;
       setSuperApp(superApp);
+      if (previousBridge && previousBridge !== superApp) {
+        queryClient.clear();
+        useWorkflowStore.getState().setSelectedTask(null);
+      }
       setIsInitialized(false);
       setBootstrapError(null);
       try { superApp.ready?.(); } catch (error) { console.warn('[App] Native ready notification failed:', error); }
@@ -57,10 +65,10 @@ export default function App() {
           if (!token) {
             const t = await withTimeout(() => superApp.getAuthToken(), 10_000, 'Sign-in');
             if (cancelled) return;
-            if (typeof t !== 'string' || !t.trim()) {
-              throw new Error('The Super App could not sign you in. Please close the miniapp and open it again.');
+            if (!receivedTokenUpdate) {
+              if (typeof t !== 'string' || !t.trim()) throw new Error(signInError);
+              setAuthTokenInStore(t);
             }
-            setAuthTokenInStore(t);
           }
 
           // 2. Fetch init params
@@ -127,8 +135,21 @@ export default function App() {
         }
       };
 
-      initializeApp();
-
+      const onTokenRefreshed = (data: { token?: unknown } | null) => {
+        if (cancelled || typeof data?.token !== 'string') return;
+        receivedTokenUpdate = true;
+        const token = data.token.trim() ? data.token : '';
+        setAuthTokenInStore(token);
+        if (!token) {
+          queryClient.clear();
+          useWorkflowStore.getState().setSelectedTask(null);
+        }
+      };
+      try {
+        superApp.on?.('tokenRefreshed', onTokenRefreshed);
+      } catch (error) {
+        console.warn('[App] Native token listener unavailable:', error);
+      }
       try {
         superApp.on?.('onLanguageChanged', (data: any) => {
           if (!cancelled && data && typeof data.language === 'string') setLanguage(data.language);
@@ -136,7 +157,11 @@ export default function App() {
       } catch (error) {
         console.warn('[App] Native language listener unavailable:', error);
       }
-      return () => { cancelled = true; };
+      initializeApp();
+      return () => {
+        cancelled = true;
+        superApp.off?.('tokenRefreshed', onTokenRefreshed);
+      };
     }
   }, [superApp, setSuperApp, setLanguage, setAuthTokenInStore]);
 
@@ -165,8 +190,9 @@ export default function App() {
   const storeToken = useMiniAppStore((s) => s.authToken);
   const superAppFromStore = useMiniAppStore((s) => s.superApp);
 
-  if (bridgeError || bootstrapError) {
-    return <div className="min-h-screen flex items-center justify-center p-4"><ErrorState message={bridgeError?.message || bootstrapError!} onRetry={() => window.location.reload()} /></div>;
+  const authError = bridgeError?.message || bootstrapError || (isInitialized && !storeToken ? signInError : null);
+  if (authError) {
+    return <div className="min-h-screen flex items-center justify-center p-4"><ErrorState message={authError} onRetry={() => window.location.reload()} /></div>;
   }
 
   /* ── Waiting for bridge, token and initialization ────────────────────── */
@@ -187,13 +213,13 @@ export default function App() {
             </PageTransition>
           </div>
 
-          {/* {isMock && superApp && (
+          {isMock && superApp && (
             <DevPanel
               superApp={superApp}
               authToken={authToken}
               onSaveToken={handleSaveToken}
             />
-          )} */}
+          )}
         </div>
       </HashRouter>
     </QueryClientProvider>

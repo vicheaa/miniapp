@@ -1,0 +1,21 @@
+purpose:
+  stands_in_for: Workflow's NCM evidence upload and task completion endpoints.
+  unblocks: Local checks of workflow submissions and access-token renewal.
+assumptions:
+  - id: authorization-precedes-submission
+    status: unknown
+    claim: The live workflow service rejects an invalid access token before recording an NCM approval.
+    reason: The miniapp replays a submission once after HTTP 401. The local test injected 401 before the mock received the request, so it could verify the retry but could not establish the live service's ordering.
+    verification: |
+      The local run used a synthetic bridge and the existing repository mock.
+      The replayed multipart upload preserved the file bytes and generated a
+      multipart boundary. The replayed approval preserved the JSON payload and
+      appeared once in the mock's submission list. A subsequent simulated 500
+      left the submission count unchanged and triggered no replay.
+    source: src/services/api/workflow-fetch.ts, src/services/api/workflow-api.ts, postman/mocks/ncm-approval/default.js
+    updated_at: "2026-11-30"
+fingerprints:
+  - id: ncm-workflow-renewal-local
+    date: "2026-11-30"
+    commit: "48d9c4a07232768557021a9f1232784a7ff181d7 plus local workflow renewal changes"
+    cli: "1.74.0"

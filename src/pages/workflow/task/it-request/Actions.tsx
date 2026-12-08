@@ -39,7 +39,7 @@ export default function ItRequestActions({
         <button
           disabled={isClaiming}
           onClick={handleClaimToggle}
-          className="flex-1 min-w-[80px] py-2 px-3 rounded-md border border-gray-200 text-gray-700 text-[13px] font-bold cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex-1 min-w-[80px] py-2 px-3 rounded-md border border-gray-200 text-gray-700 text-[13px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
         </button>
@@ -53,8 +53,8 @@ export default function ItRequestActions({
                 onClick={() => handleAction(act.name)}
                 className={
                   isReject
-                    ? 'flex-1 min-w-[100px] py-2 px-3 rounded-md border border-red-500 bg-white text-red-500 text-[13px] font-bold cursor-pointer flex items-center justify-center gap-1.5 text-center'
-                    : 'flex-1 min-w-[100px] py-2 px-3 rounded-md bg-[#063E89] text-white text-[13px] font-bold cursor-pointer flex items-center justify-center gap-1.5 text-center'
+                    ? 'flex-1 min-w-[100px] py-2 px-3 rounded-md border border-red-500 bg-white text-red-500 text-[13px] font-medium cursor-pointer flex items-center justify-center gap-1.5 text-center'
+                    : 'flex-1 min-w-[100px] py-2 px-3 rounded-md bg-[#063E89] text-white text-[13px] font-medium cursor-pointer flex items-center justify-center gap-1.5 text-center'
                 }
               >
                 {isReject ? <Ban size={14} /> : <SendHorizontal size={14} />}

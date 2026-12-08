@@ -478,7 +478,7 @@ export default function TaskDetailPage() {
       <div className="flex flex-col items-center justify-center h-screen bg-gray-50 p-6 text-center text-gray-400">
         <Info size={40} className="mb-2 text-gray-300" />
         <p>{t('workflow.no_tasks')}</p>
-        <button onClick={handleBack} className="mt-4 text-[13px] text-blue-600 font-semibold underline">
+        <button onClick={handleBack} className="mt-4 text-[13px] text-blue-600 font-medium underline">
           {t('workflow.no_more_tasks')}
         </button>
       </div>
@@ -505,11 +505,11 @@ export default function TaskDetailPage() {
             <div className="inline-flex items-center justify-center p-3 rounded-full bg-red-50 text-red-500 mb-3">
               <AlertCircle size={24} />
             </div>
-            <h3 className="text-[15px] font-bold text-gray-800 mb-1">{t('global.error')}</h3>
+            <h3 className="text-[15px] font-semibold text-gray-800 mb-1">{t('global.error')}</h3>
             <p className="text-[13px] text-gray-500 mb-4 px-4">{error}</p>
             <button
               onClick={() => loadTaskDetails() ?? loadTaskDetails(true)}
-              className="px-4 py-2 rounded-lg bg-gray-800 text-white text-[13px] font-semibold hover:bg-gray-900 transition-all cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-gray-800 text-white text-[13px] font-medium hover:bg-gray-900 transition-all cursor-pointer"
             >
               {t('global.loading')}
             </button>
@@ -522,7 +522,7 @@ export default function TaskDetailPage() {
                     onClick={() => setIsRequestInfoExpanded(!isRequestInfoExpanded)}
                     className="w-full flex items-center justify-between text-left cursor-pointer"
                   >
-                    <span className="text-[14px] font-bold text-gray-800">{t('workflow.request_info')}</span>
+                    <span className="text-[14px] font-semibold text-gray-800">{t('workflow.request_info')}</span>
                     <div className="flex items-center gap-1.5">
                       <StatusBadge status={instanceData?.task?.workflowStatus || selectedTask?.workflowStatus || detail?.processStatus || instanceData?.processInstance?.state || 'PENDING'} />
                       <ChevronDown
@@ -539,8 +539,8 @@ export default function TaskDetailPage() {
                       <div className="flex gap-3">
                         <User size={16} className="text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1">
-                          <span className="text-gray-400 font-medium block text-[11px]">{t('workflow.requested_by')}</span>
-                          <span className="text-gray-800 font-semibold">
+                          <span className="text-gray-400 block text-[11px]">{t('workflow.requested_by')}</span>
+                          <span className="text-gray-800 font-medium">
                             {(() => {
                               let nameStr = '—';
                               let titleStr = '';
@@ -575,10 +575,10 @@ export default function TaskDetailPage() {
                         <div className="flex gap-3">
                           <Mail size={16} className="text-gray-400 mt-0.5 shrink-0" />
                           <div className="flex-1">
-                            <span className="text-gray-400 font-medium block text-[11px]">{t('workflow.contact')}</span>
+                            <span className="text-gray-400 block text-[11px]">{t('workflow.contact')}</span>
                             <a 
                               href={`mailto:${contactInfo?.mail || instanceData?.requestor?.email}`} 
-                              className="text-blue-600 font-medium hover:underline"
+                              className="text-blue-600 hover:underline"
                             >
                               {contactInfo?.mail || instanceData?.requestor?.email}
                             </a>
@@ -590,8 +590,8 @@ export default function TaskDetailPage() {
                       <div className="flex gap-3">
                         <Building2 size={16} className="text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1">
-                          <span className="text-gray-400 font-medium block text-[11px]">{t('workflow.org_info')}</span>
-                          <span className="text-gray-800 font-semibold">
+                          <span className="text-gray-400 block text-[11px]">{t('workflow.org_info')}</span>
+                          <span className="text-gray-800 font-medium">
                             {instanceData?.requestor?.employee 
                               ? `${instanceData.requestor.employee.department}, ${instanceData.requestor.employee.buName}` 
                               : (detail?.buName || '—')}
@@ -608,7 +608,7 @@ export default function TaskDetailPage() {
                     onClick={() => setIsCurrentStateExpanded(!isCurrentStateExpanded)}
                     className="w-full flex items-center justify-between text-left cursor-pointer"
                   >
-                    <span className="text-[14px] font-bold text-gray-800">{t('workflow.current_state')}</span>
+                    <span className="text-[14px] font-semibold text-gray-800">{t('workflow.current_state')}</span>
                     <div className="flex items-center gap-1.5">
                       <StatusBadge status={(instanceData?.task?.completed ?? selectedTask?.completed) ? 'COMPLETED' : 'ACTIVE'} />
                       <ChevronDown
@@ -626,9 +626,9 @@ export default function TaskDetailPage() {
                       <div className="flex gap-3">
                         <UserCheck size={16} className="text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1">
-                          <span className="font-semibold text-gray-800 block">{selectedTask.taskName}</span>
+                          <span className="font-medium text-gray-800 block">{selectedTask.taskName}</span>
                           <p className="text-gray-500 mt-0.5 text-[12px]">
-                            {t('workflow.assigned_to')} <span className="font-semibold text-gray-800">{selectedTask.assigneeInfo?.name || selectedTask.assignee || '—'}</span>
+                            {t('workflow.assigned_to')} <span className="font-medium text-gray-800">{selectedTask.assigneeInfo?.name || selectedTask.assignee || '—'}</span>
                           </p>
                         </div>
                       </div>
@@ -637,8 +637,8 @@ export default function TaskDetailPage() {
                       <div className="flex gap-3">
                         <Calendar size={16} className="text-gray-400 mt-0.5 shrink-0" />
                         <div className="flex-1">
-                          <span className="text-gray-400 font-medium block text-[11px]">{t('workflow.task_started_date')}</span>
-                          <span className="text-gray-700 font-semibold">
+                          <span className="text-gray-400 block text-[11px]">{t('workflow.task_started_date')}</span>
+                          <span className="text-gray-700 font-medium">
                             {formatDateTimeCompact(selectedTask.created)}
                           </span>
                         </div>
@@ -648,7 +648,7 @@ export default function TaskDetailPage() {
                       <button
                         type="button"
                         onClick={() => setIsDiagramOpen(true)}
-                        className="mt-1 flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-[13px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 transition-colors cursor-pointer border border-blue-100/80"
+                        className="mt-1 flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 transition-colors cursor-pointer border border-blue-100/80"
                       >
                         <Eye size={15} />
                         <span>{t('workflow.view_diagram')}</span>
@@ -662,7 +662,7 @@ export default function TaskDetailPage() {
             <div className="bg-white rounded-full p-1 flex">
               <button
                 onClick={() => setActiveTab('data-form')}
-                className={`flex-1 text-center py-2 text-[13px] font-bold rounded-full transition-all cursor-pointer ${
+                className={`flex-1 text-center py-2 text-[13px] font-medium rounded-full transition-all cursor-pointer ${
                   activeTab === 'data-form'
                     ? 'bg-[rgba(6,62,137,0.8)] text-white shadow-sm'
                     : 'text-gray-500 hover:text-gray-800 active:bg-gray-50'
@@ -672,7 +672,7 @@ export default function TaskDetailPage() {
               </button>
               <button
                 onClick={() => setActiveTab('activities')}
-                className={`flex-1 text-center py-2 text-[13px] font-bold rounded-full transition-all cursor-pointer ${
+                className={`flex-1 text-center py-2 text-[13px] font-medium rounded-full transition-all cursor-pointer ${
                   activeTab === 'activities'
                     ? 'bg-[rgba(6,62,137,0.8)] text-white shadow-sm'
                     : 'text-gray-500 hover:text-gray-800 active:bg-gray-50'
@@ -683,7 +683,7 @@ export default function TaskDetailPage() {
               <button
                 disabled={!hasAttachments}
                 onClick={() => setActiveTab('attachments')}
-                className={`flex-1 text-center py-2 text-[13px] font-bold rounded-full transition-all cursor-pointer ${
+                className={`flex-1 text-center py-2 text-[13px] font-medium rounded-full transition-all cursor-pointer ${
                   !hasAttachments
                     ? 'text-gray-500 cursor-not-allowed opacity-50'
                     : activeTab === 'attachments'
@@ -701,7 +701,7 @@ export default function TaskDetailPage() {
                 <button
                   type="button"
                   onClick={() => setIsReportOpen(true)}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-[13px] font-semibold text-blue-600 bg-white hover:bg-blue-50 transition-colors cursor-pointer border border-blue-100"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-white hover:bg-blue-50 transition-colors cursor-pointer border border-blue-100"
                 >
                   <FileText size={16} />
                   View PDF
@@ -713,7 +713,7 @@ export default function TaskDetailPage() {
             {/* Activities render */}
             {activeTab === 'activities' && instanceData && (
               <div className="bg-white rounded-md p-4">
-                <h3 className="text-[14px] font-bold text-gray-800 mb-4 pb-2 border-b border-gray-100">
+                <h3 className="text-[14px] font-semibold text-gray-800 mb-4 pb-2 border-b border-gray-100">
                   {t('workflow.workflow_timeline')}
                 </h3>
                 <div className="relative border-l border-gray-150 pl-5 ml-2.5 flex flex-col gap-6">
@@ -724,16 +724,16 @@ export default function TaskDetailPage() {
                       </span>
 
                       <div className="flex items-baseline gap-2 text-[12px] justify-between">
-                        <span className="font-semibold">
+                        <span className="font-medium">
                           {activity.taskName}
                         </span>
-                        <span className="ml-3 font-medium">
+                        <span className="ml-3">
                           {formatDateTimeCompact(activity.actionDate)}
                         </span>
                       </div>
 
                       <p className="text-[12px] mt-0.5">
-                        {activity.action} by <span className="font-semibold">{activity.actionBy}</span>
+                        {activity.action} by <span className="font-medium">{activity.actionBy}</span>
                       </p>
 
                       {activity.comment && (
@@ -751,11 +751,11 @@ export default function TaskDetailPage() {
             {activeTab === 'attachments' && instanceData && (
               <div className="bg-white rounded-md border border-[rgba(229,231,235,0.6)] p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between pb-2 border-b border-gray-100">
-                  <h3 className="text-[14px] font-bold text-gray-800">
+                  <h3 className="text-[14px] font-semibold text-gray-800">
                     {t('workflow.attachments')}
                   </h3>
                   {instanceData.attachmentFiles && (
-                    <span className="text-[11px] font-semibold text-gray-450">
+                    <span className="text-[11px] font-medium text-gray-450">
                       {instanceData.attachmentFiles.length} file(s)
                     </span>
                   )}
@@ -764,7 +764,7 @@ export default function TaskDetailPage() {
                 {loadingFilesMap ? (
                   <div className="flex flex-col items-center justify-center py-8 gap-2 text-gray-400">
                     <Loader2 className="animate-spin h-5 w-5 text-blue-600" />
-                    <span className="text-[12px] font-medium">Loading attachments info...</span>
+                    <span className="text-[12px]">Loading attachments info...</span>
                   </div>
                 ) : instanceData.attachmentFiles && instanceData.attachmentFiles.length > 0 ? (
                   <div className="flex flex-col gap-2">
@@ -792,7 +792,7 @@ export default function TaskDetailPage() {
                                     handleDownloadFile(file.fileId, fileName);
                                   }
                                 }}
-                                className="text-[12.5px] font-semibold text-gray-800 block truncate hover:underline hover:text-blue-600 cursor-pointer"
+                                className="text-[12.5px] font-medium text-gray-800 block truncate hover:underline hover:text-blue-600 cursor-pointer"
                               >
                                 {fileName}
                               </span>
@@ -877,12 +877,12 @@ export default function TaskDetailPage() {
           style={{ top: 0, marginTop: 0, borderRadius: 0, border: 0, overscrollBehavior: 'none', touchAction: 'none' }}
         >
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 gap-3 shrink-0 pt-[max(0.875rem,env(safe-area-inset-top))]">
-            <DrawerTitle className="text-[15px] font-bold text-gray-800 truncate">
+            <DrawerTitle className="text-[15px] font-semibold text-gray-800 truncate">
               {reportFileName}
             </DrawerTitle>
             <div className="flex items-center gap-2 shrink-0">
               {reportUrl && !loadingReport && !reportError && (
-                <a href={reportUrl} download={reportFileName} className="flex items-center gap-1 text-blue-600 text-[12px] font-bold">
+                <a href={reportUrl} download={reportFileName} className="flex items-center gap-1 text-blue-600 text-[12px] font-semibold">
                   <Download size={15} /> Download
                 </a>
               )}
@@ -919,10 +919,10 @@ export default function TaskDetailPage() {
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 shrink-0">
               <div className="min-w-0 pr-3">
-                <DrawerTitle className="text-[15px] font-bold text-gray-800 truncate">
+                <DrawerTitle className="text-[15px] font-semibold text-gray-800 truncate">
                   {previewFile.fileName}
                 </DrawerTitle>
-                <span className="text-[11px] text-gray-400 font-medium block mt-0.5 truncate">
+                <span className="text-[11px] text-gray-400 block mt-0.5 truncate">
                   {previewFile.fileType || getFileCategory(previewFile.fileName, previewFile.fileType).toUpperCase()}
                 </span>
               </div>
@@ -930,7 +930,7 @@ export default function TaskDetailPage() {
                 <button
                   type="button"
                   onClick={() => handleDownloadFile(previewFile.id, previewFile.fileName)}
-                  className="p-2 text-blue-600 hover:bg-blue-50 active:bg-blue-100 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-[12px] font-bold"
+                  className="p-2 text-blue-600 hover:bg-blue-50 active:bg-blue-100 rounded-lg transition-colors cursor-pointer flex items-center gap-1 text-[12px] font-medium"
                 >
                   <Download size={15} />
                   <span>Download</span>
@@ -950,7 +950,7 @@ export default function TaskDetailPage() {
               {loadingPreview ? (
                 <div className="flex flex-col items-center gap-2 text-gray-400 py-12">
                   <Loader2 className="animate-spin h-6 w-6 text-blue-600" />
-                  <span className="text-[12px] font-medium">Loading preview...</span>
+                  <span className="text-[12px]">Loading preview...</span>
                 </div>
               ) : previewUrl ? (
                 getFileCategory(previewFile.fileName, previewFile.fileType) === 'image' ? (
@@ -976,7 +976,7 @@ export default function TaskDetailPage() {
                     {getFileIcon(getFileCategory(previewFile.fileName, previewFile.fileType), 28)}
                   </div>
                   <div>
-                    <span className="text-[13.5px] font-bold text-gray-800 block">
+                    <span className="text-[13.5px] font-semibold text-gray-800 block">
                       {previewFile.fileName}
                     </span>
                     <span className="text-[11.5px] text-gray-500 block mt-1">
@@ -986,7 +986,7 @@ export default function TaskDetailPage() {
                   <button
                     type="button"
                     onClick={() => handleDownloadFile(previewFile.id, previewFile.fileName)}
-                    className="mt-1 px-4 py-2 bg-[#063E89] hover:opacity-90 active:scale-[0.98] text-white font-bold text-[12.5px] rounded-lg shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+                    className="mt-1 px-4 py-2 bg-[#063E89] hover:opacity-90 active:scale-[0.98] text-white font-medium text-[12.5px] rounded-lg shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Download size={15} />
                     Download File

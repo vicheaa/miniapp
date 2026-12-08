@@ -1,0 +1,173 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const expiredToken = 'expired-test-token';
+const renewedToken = 'renewed-test-token';
+const expiredAuthorization = `Bearer ${expiredToken}`;
+const renewedAuthorization = `Bearer ${renewedToken}`;
+const taskListUrl = '**/services/central/api/name/task-page/list-paging/**';
+
+async function installBridge(page: Page, {
+  initialToken = expiredToken,
+  refresh,
+}: {
+  initialToken?: string;
+  refresh?: (rejectedToken: string) => Promise<string>;
+}) {
+  if (refresh) await page.exposeFunction('testRefreshAuthToken', refresh);
+  await page.addInitScript(({ initialToken, renewedToken, hasRefresh }) => {
+    const callbacks = new Map<string, (data: { token: string }) => void>();
+    const nativeWindow = window as unknown as {
+      superApp: unknown;
+      testRefreshAuthToken: (token: string) => Promise<string>;
+      publishTestToken: (token: string) => void;
+    };
+    let reads = 0;
+    nativeWindow.superApp = {
+      getAuthToken: async () => reads++ === 0 ? initialToken : renewedToken,
+      refreshAuthToken: hasRefresh ? (token: string) => nativeWindow.testRefreshAuthToken(token) : undefined,
+      showToast() {},
+      on(event: string, callback: (data: { token: string }) => void) { callbacks.set(event, callback); },
+    };
+    nativeWindow.publishTestToken = (token) => callbacks.get('tokenRefreshed')?.({ token });
+  }, { initialToken, renewedToken, hasRefresh: !!refresh });
+}
+
+async function changeTaskFilter(page: Page) {
+  await page.getByRole('button', { name: 'My Tasks' }).click();
+  await page.getByRole('menuitemradio', { name: 'Available Tasks' }).click();
+}
+
+async function mockTaskList(page: Page, shouldReject = (_authorization: string) => false) {
+  const headers: string[] = [];
+  await page.route(taskListUrl, async (route) => {
+    const authorization = route.request().headers().authorization;
+    headers.push(authorization);
+    if (shouldReject(authorization)) {
+      await route.fulfill({ status: 401 });
+    } else {
+      await route.fulfill({ json: { items: [], total: 0 } });
+    }
+  });
+  return headers;
+}
+
+test('shares a native refresh and replays a rejected workflow request with its original body', async ({ page }) => {
+  const refreshes: string[] = [];
+  let finishRefresh!: () => void;
+  const refreshing = new Promise<void>((resolve) => { finishRefresh = resolve; });
+  await installBridge(page, {
+    refresh: async (token) => {
+      refreshes.push(token);
+      await refreshing;
+      return renewedToken;
+    },
+  });
+
+  const attempts: { auth: string; body: string | null }[] = [];
+  await page.route(taskListUrl, async (route) => {
+    const request = route.request();
+    const auth = request.headers().authorization;
+    attempts.push({ auth, body: request.postData() });
+    if (auth === expiredAuthorization) {
+      await route.fulfill({ status: 401 });
+    } else {
+      await route.fulfill({ json: { items: [], total: 0 } });
+    }
+  });
+
+  try {
+    await page.goto('/');
+    await expect.poll(() => refreshes).toEqual([expiredToken]);
+    await changeTaskFilter(page);
+    await expect(page.getByRole('button', { name: 'Available Tasks' })).toBeVisible();
+  } finally {
+    finishRefresh();
+  }
+
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  await expect.poll(() => attempts.length).toBe(3);
+  expect(refreshes).toEqual([expiredToken]);
+  expect(attempts[0].auth).toBe(expiredAuthorization);
+  const successful = attempts.slice(1);
+  expect(successful.every(({ auth }) => auth === renewedAuthorization)).toBe(true);
+  expect(successful.map(({ body }) => body)).toContain(attempts[0].body);
+});
+
+test('renews a near-expiry JWT before calling the workflow service', async ({ page }) => {
+  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 15 })).toString('base64url');
+  const initialToken = `header.${payload}.signature`;
+  const refreshes: string[] = [];
+  await installBridge(page, {
+    initialToken,
+    refresh: async (token) => {
+      refreshes.push(token);
+      return renewedToken;
+    },
+  });
+  const headers = await mockTaskList(page);
+
+  await page.goto('/');
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  expect(refreshes).toEqual([initialToken]);
+  expect(headers).toEqual([renewedAuthorization]);
+});
+
+test('surfaces a session error if the renewed token also gets a 401', async ({ page }) => {
+  const refreshes: string[] = [];
+  await installBridge(page, { refresh: async (token) => {
+    refreshes.push(token);
+    return renewedToken;
+  } });
+  const headers = await mockTaskList(page, () => true);
+
+  await page.goto('/');
+  await expect(page.getByText('Unable to renew your session.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  expect(refreshes).toEqual([expiredToken]);
+  expect(headers).toEqual([expiredAuthorization, renewedAuthorization]);
+});
+
+test('uses an older bridge to reread the access token after a 401', async ({ page }) => {
+  await installBridge(page, {});
+  const headers = await mockTaskList(page, (authorization) => authorization === expiredAuthorization);
+
+  await page.goto('/');
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  expect(headers).toEqual([expiredAuthorization, renewedAuthorization]);
+});
+
+test('lets the user retry after the native refresh fails', async ({ page }) => {
+  let refreshCount = 0;
+  await installBridge(page, {
+    refresh: async () => {
+      refreshCount += 1;
+      if (refreshCount === 1) throw new Error('Simulated native failure');
+      return renewedToken;
+    },
+  });
+  const headers = await mockTaskList(page, (authorization) => authorization === expiredAuthorization);
+
+  await page.goto('/');
+  await expect(page.getByText('Unable to renew your session.', { exact: false })).toBeVisible();
+  expect(headers).toEqual([expiredAuthorization]);
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  expect(refreshCount).toBe(2);
+  expect(headers).toEqual([expiredAuthorization, expiredAuthorization, renewedAuthorization]);
+});
+
+test('uses a token published by the Super App for subsequent workflow requests', async ({ page }) => {
+  await installBridge(page, {});
+  const headers = await mockTaskList(page);
+
+  await page.goto('/');
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  const nextRequest = page.waitForRequest((request) => request.url().includes('/task-page/list-paging/'));
+  await page.evaluate((token) => {
+    (window as unknown as { publishTestToken: (token: string) => void }).publishTestToken(token);
+  }, renewedToken);
+  await changeTaskFilter(page);
+  expect((await nextRequest).headers().authorization).toBe(renewedAuthorization);
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  expect(headers).toEqual([expiredAuthorization, renewedAuthorization]);
+});

@@ -65,7 +65,7 @@ export function StatusBadge({ status, className = '' }: StatusBadgeProps) {
   return (
     <span
       style={info.customStyle}
-      className={`inline-flex items-center px-2.5 pt-0.5 rounded-full text-[11px] font-semibold tracking-wide border shrink-0 ${info.badgeClasses} ${className}`}
+      className={`inline-flex items-center px-2.5 py-px rounded-full text-[11px] font-medium tracking-wide border shrink-0 ${info.badgeClasses} ${className}`}
     >
       {info.displayText}
     </span>

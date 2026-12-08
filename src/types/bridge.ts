@@ -9,6 +9,9 @@ export interface SuperAppBridge {
   /** Retrieve the current user's authentication token. */
   getAuthToken(): Promise<string>;
 
+  /** Renew a rejected or expiring access token using the native session. */
+  refreshAuthToken?(accessToken: string): Promise<string>;
+
   /** Get basic profile information about the logged-in user. */
   getUserInfo(): Promise<any>;
 
@@ -53,6 +56,9 @@ export interface SuperAppBridge {
 
   /** Subscribe to events from the SuperApp. */
   on(event: string, cb: (data: any) => void): void;
+
+  /** Unsubscribe from events on SDKs that support listener removal. */
+  off?(event: string, cb: (data: any) => void): void;
 }
 
 /* ── Global augmentation ───────────────────────────────────────────────── */

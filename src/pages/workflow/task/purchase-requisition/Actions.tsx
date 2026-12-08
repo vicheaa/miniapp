@@ -82,10 +82,10 @@ export default function PurchaseRequisitionActions({
         {/* Total Requisition Amount Banner */}
         {detail?.totalAmount != null && (
           <div className="px-1 flex items-center justify-between">
-            <span className="text-[14px] font-semibold">
+            <span className="text-[14px] font-medium">
               {t('workflow.total_amount')}
             </span>
-            <span className="text-[18px] font-bold text-[#063E89]">
+            <span className="text-[18px] font-semibold text-[#063E89]">
               ${formatCurrency(detail.totalAmount)}
             </span>
           </div>
@@ -96,7 +96,7 @@ export default function PurchaseRequisitionActions({
             <button
               disabled={isClaiming}
               onClick={handleClaimToggle}
-              className="flex-1 py-2 px-2 rounded-md border border-gray-400 text-gray-700 text-[12px] font-semibold cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
+              className="flex-1 py-2 px-2 rounded-md border border-gray-400 text-gray-700 text-[12px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
             >
               {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
             </button>
@@ -110,8 +110,8 @@ export default function PurchaseRequisitionActions({
                     onClick={() => handleAction(act.name)}
                     className={
                       isReject
-                        ? 'flex-1 py-2 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-semibold cursor-pointer text-center truncate'
-                        : 'flex-1 py-2 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-semibold cursor-pointer text-center truncate'
+                        ? 'flex-1 py-2 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate'
+                        : 'flex-1 py-2 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-medium cursor-pointer text-center truncate'
                     }
                   >
                     {act.name}
@@ -130,7 +130,7 @@ export default function PurchaseRequisitionActions({
         >
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-            <DrawerTitle className="text-[16px] font-bold">
+            <DrawerTitle className="text-[16px] font-semibold">
               {selectedTask?.taskName || 'Approval'}
             </DrawerTitle>
             <button
@@ -157,7 +157,7 @@ export default function PurchaseRequisitionActions({
                       isActivitiesExpanded ? '' : '-rotate-90'
                     }`}
                   />
-                  <span className="text-[13px] font-semibold text-gray-700">
+                  <span className="text-[13px] font-medium text-gray-700">
                     Activities
                   </span>
                 </div>
@@ -182,7 +182,7 @@ export default function PurchaseRequisitionActions({
 
                         <div className="flex-1 min-w-0">
                           <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-[13px] font-bold text-gray-800">
+                            <span className="text-[13px] font-semibold text-gray-800">
                               {activity.taskName}
                             </span>
                             <span className="text-[11.5px] text-gray-500 shrink-0">
@@ -191,7 +191,7 @@ export default function PurchaseRequisitionActions({
                           </div>
                           <span className="text-[12.5px] text-gray-500 mt-1 block">
                             {activity.action} by{' '}
-                            <span className="font-semibold text-gray-700">
+                            <span className="font-medium text-gray-700">
                               {activity.actionBy}
                             </span>
                           </span>
@@ -214,7 +214,7 @@ export default function PurchaseRequisitionActions({
 
             {/* Comment input box */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-bold text-gray-800 flex items-center gap-0.5">
+              <label className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
                 <span className="text-red-500">*</span> Comment
               </label>
               <textarea
@@ -228,15 +228,15 @@ export default function PurchaseRequisitionActions({
             {/* Files Attachment Section */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-bold text-gray-800">
+                <span className="text-[13px] font-semibold text-gray-800">
                   Attachments
                 </span>
-                <span className="text-[11px] text-gray-450 font-medium">
+                <span className="text-[11px] text-gray-450">
                   {reviewFiles.length} file(s) chosen
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-semibold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
+                <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
                   <Upload className="w-4 h-4 text-gray-500" />
                   Add Files
                   <input
@@ -255,7 +255,7 @@ export default function PurchaseRequisitionActions({
                       key={fIdx}
                       className="flex items-center justify-between p-2 rounded-lg border border-gray-100 bg-gray-50 text-[12px] text-gray-650"
                     >
-                      <span className="truncate font-medium pr-4">
+                      <span className="truncate pr-4">
                         {file.name}
                       </span>
                       <button
@@ -278,7 +278,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={() => setApprovalOpen(false)}
-              className="flex-1 px-2 py-2.5 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-bold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
+              className="flex-1 px-2 py-2.5 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Cancel
             </button>
@@ -286,7 +286,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={handleResetApproval}
-              className="flex-1 px-2 py-2.5 rounded-md border border-red-500 bg-white text-red-500 text-[12.5px] font-bold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
+              className="flex-1 px-2 py-2.5 rounded-md border border-red-500 bg-white text-red-500 text-[12.5px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Reset
             </button>
@@ -294,7 +294,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={handleSubmitApproval}
-              className="flex-[1.5] px-2 py-2.5 rounded-md bg-[#063E89] text-white text-[12.5px] font-bold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 text-center"
+              className="flex-[1.5] px-2 py-2.5 rounded-md bg-[#063E89] text-white text-[12.5px] font-medium shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 text-center"
             >
               {isSubmittingReview ? (
                 <>
@@ -317,7 +317,7 @@ export default function PurchaseRequisitionActions({
         >
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-            <DrawerTitle className="text-[16px] font-bold text-gray-800">
+            <DrawerTitle className="text-[16px] font-semibold text-gray-800">
               Budget Review
             </DrawerTitle>
             <button
@@ -333,7 +333,7 @@ export default function PurchaseRequisitionActions({
             {loadingBudgetCodes ? (
               <div className="flex flex-col items-center justify-center py-12 gap-2 text-gray-400">
                 <Loader2 className="animate-spin h-6 w-6 text-gray-500" />
-                <span className="text-[12px] font-medium">
+                <span className="text-[12px]">
                   Loading budget codes...
                 </span>
               </div>
@@ -349,21 +349,21 @@ export default function PurchaseRequisitionActions({
                       {/* Header: No, Name & Price */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <span className="inline-flex items-center justify-center bg-gray-200 text-gray-700 font-bold text-[10px] w-5 h-5 rounded-full mr-2">
+                          <span className="inline-flex items-center justify-center bg-gray-200 text-gray-700 font-semibold text-[10px] w-5 h-5 rounded-full mr-2">
                             {idx + 1}
                           </span>
-                          <span className="text-[13px] font-bold text-gray-800">
+                          <span className="text-[13px] font-semibold text-gray-800">
                             {item.itemName}
                           </span>
-                          <span className="text-[10px] text-gray-450 font-semibold block mt-0.5 ml-7">
+                          <span className="text-[10px] text-gray-450 font-medium block mt-0.5 ml-7">
                             {item.itemCode}
                           </span>
                         </div>
                         <div className="text-right shrink-0">
-                          <span className="text-[13px] font-extrabold text-gray-900 block">
+                          <span className="text-[13px] font-semibold text-gray-900 block">
                             ${formatCurrency(item.amount)}
                           </span>
-                          <span className="text-[10.5px] text-gray-500 block font-medium mt-0.5">
+                          <span className="text-[10.5px] text-gray-500 block mt-0.5">
                             {item.qty} {item.uom} x $
                             {formatCurrency(item.unitPrice)}
                           </span>
@@ -373,7 +373,7 @@ export default function PurchaseRequisitionActions({
                       {/* Description & Remarks */}
                       {item.description && (
                         <div className="text-[12px] text-gray-650 ml-7">
-                          <span className="font-semibold text-gray-400">
+                          <span className="font-medium text-gray-400">
                             Description:{' '}
                           </span>
                           {item.description}
@@ -381,7 +381,7 @@ export default function PurchaseRequisitionActions({
                       )}
                       {item.remarks && (
                         <div className="text-[12px] text-gray-650 ml-7">
-                          <span className="font-semibold text-gray-400">
+                          <span className="font-medium text-gray-400">
                             Remarks:{' '}
                           </span>
                           {item.remarks}
@@ -390,7 +390,7 @@ export default function PurchaseRequisitionActions({
 
                       {/* Budget Code Selector */}
                       <div className="flex flex-col gap-1 mt-1 ml-7">
-                        <label className="text-[11px] font-bold text-gray-400 uppercase">
+                        <label className="text-[11px] font-medium text-gray-400 uppercase">
                           Budget Code
                         </label>
                         <select
@@ -399,7 +399,7 @@ export default function PurchaseRequisitionActions({
                             const newVal = e.target.value;
                             updateReviewItemBudgetCode(idx, newVal);
                           }}
-                          className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-[12.5px] font-semibold text-gray-850 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
+                          className="w-full bg-white border border-gray-200 rounded-lg py-2 px-3 text-[12.5px] font-medium text-gray-850 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 cursor-pointer"
                         >
                           <option value="">Select budget code</option>
                           {budgetCodes.map((code) => (
@@ -415,7 +415,7 @@ export default function PurchaseRequisitionActions({
 
                 {/* Comment Section */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-bold text-gray-800">
+                  <label className="text-[13px] font-medium text-gray-800">
                     Comment
                   </label>
                   <textarea
@@ -429,17 +429,17 @@ export default function PurchaseRequisitionActions({
                 {/* Files Attachment Section */}
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-bold text-gray-800">
+                    <span className="text-[13px] font-semibold text-gray-800">
                       Attachments
                     </span>
-                    <span className="text-[11px] text-gray-450 font-medium">
+                    <span className="text-[11px] text-gray-450">
                       {reviewFiles.length} file(s) chosen
                     </span>
                   </div>
 
                   {/* Add Files button */}
                   <div className="flex items-center gap-3">
-                    <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-semibold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
                       <Upload className="w-4 h-4 text-gray-500" />
                       Add Files
                       <input
@@ -459,7 +459,7 @@ export default function PurchaseRequisitionActions({
                           key={fIdx}
                           className="flex items-center justify-between p-2 rounded-lg border border-gray-100 bg-gray-50 text-[12px] text-gray-650"
                         >
-                          <span className="truncate font-medium pr-4">
+                          <span className="truncate pr-4">
                             {file.name}
                           </span>
                           <button
@@ -484,7 +484,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={handleCloseReview}
-              className="flex-1 p-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-[12.5px] font-bold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
+              className="flex-1 p-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-[12.5px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Cancel
             </button>
@@ -492,7 +492,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={handleResetReview}
-              className="flex-1 p-2 rounded-lg border border-red-200 bg-white text-red-500 text-[12.5px] font-bold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
+              className="flex-1 p-2 rounded-lg border border-red-200 bg-white text-red-500 text-[12.5px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Reset
             </button>
@@ -500,7 +500,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview || loadingBudgetCodes}
               onClick={handleSubmitReview}
-              className="flex-[1.5] p-2 rounded-lg bg-[#063E89] text-white text-[12.5px] font-bold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 text-center"
+              className="flex-[1.5] p-2 rounded-lg bg-[#063E89] text-white text-[12.5px] font-medium shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 text-center"
             >
               {isSubmittingReview ? (
                 <>
@@ -529,7 +529,7 @@ export default function PurchaseRequisitionActions({
         >
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
-            <DrawerTitle className="text-[16px] font-bold text-gray-800">
+            <DrawerTitle className="text-[16px] font-semibold text-gray-800">
               Comment
             </DrawerTitle>
             <button
@@ -550,7 +550,7 @@ export default function PurchaseRequisitionActions({
               const selectedUser = availableUsers.find((u) => u.id === assignToUser);
               return (
                 <div className="flex flex-col gap-1.5 relative">
-                  <label className="text-[13px] font-bold text-gray-800 flex items-center gap-0.5">
+                  <label className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
                     <span className="text-red-500">*</span> Assign To
                   </label>
 
@@ -564,7 +564,7 @@ export default function PurchaseRequisitionActions({
                         : 'border-gray-200 hover:border-gray-300'
                     } rounded-lg py-2.5 pl-3.5 pr-4 flex items-center justify-between text-[13px] text-left transition-all cursor-pointer disabled:opacity-50 select-none`}
                   >
-                    <span className={selectedUser ? 'text-gray-800 font-medium truncate' : 'text-gray-400'}>
+                    <span className={selectedUser ? 'text-gray-800 truncate' : 'text-gray-400'}>
                       {loadingAvailableUsers
                         ? 'Loading users...'
                         : selectedUser
@@ -601,14 +601,14 @@ export default function PurchaseRequisitionActions({
                                   setIsAssigneePickerOpen(false);
                                 }}
                                 className={`w-full px-3.5 py-2.5 text-left text-[13px] flex items-center justify-between hover:bg-blue-50/60 active:bg-blue-100/60 transition-colors cursor-pointer ${
-                                  isSelected ? 'bg-blue-50/80 text-blue-700 font-semibold' : 'text-gray-700'
+                                  isSelected ? 'bg-blue-50/80 text-blue-700 font-medium' : 'text-gray-700'
                                 }`}
                               >
                                 <div className="flex flex-col min-w-0 pr-2">
-                                  <span className="truncate text-[13px] font-semibold text-gray-800">
+                                  <span className="truncate text-[13px] font-medium text-gray-800">
                                     {user.name}
                                   </span>
-                                  <span className="text-[11.5px] text-gray-500 font-medium mt-0.5">
+                                  <span className="text-[11.5px] text-gray-500 mt-0.5">
                                     {user.description} {user.code ? `• ${user.code}` : ''}
                                   </span>
                                 </div>
@@ -632,7 +632,7 @@ export default function PurchaseRequisitionActions({
 
             {/* Remarks textarea */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-bold text-gray-800 flex items-center gap-0.5">
+              <label className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
                 <span className="text-red-500">*</span> Remarks
               </label>
               <textarea
@@ -646,15 +646,15 @@ export default function PurchaseRequisitionActions({
             {/* Files Attachment Section */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-bold text-gray-800">
+                <span className="text-[13px] font-semibold text-gray-800">
                   Attachments
                 </span>
-                <span className="text-[11px] text-gray-450 font-medium">
+                <span className="text-[11px] text-gray-450">
                   {reviewFiles.length} file(s) chosen
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-semibold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
+                <label className="inline-flex items-center gap-1.5 py-2 px-3 rounded-lg border border-gray-200 text-gray-700 text-[12px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer select-none">
                   <Upload className="w-4 h-4 text-gray-500" />
                   Add Files
                   <input
@@ -673,7 +673,7 @@ export default function PurchaseRequisitionActions({
                       key={fIdx}
                       className="flex items-center justify-between p-2 rounded-lg border border-gray-100 bg-gray-50 text-[12px] text-gray-655"
                     >
-                      <span className="truncate font-medium pr-4">
+                      <span className="truncate pr-4">
                         {file.name}
                       </span>
                       <button
@@ -696,7 +696,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={() => setCommentOpen(false)}
-              className="flex-1 px-2 py-2.5 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-bold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
+              className="flex-1 px-2 py-2.5 rounded-md border border-gray-200 bg-white text-gray-700 text-[12.5px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Cancel
             </button>
@@ -704,7 +704,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview}
               onClick={handleResetComment}
-              className="flex-1 px-2 py-2.5 rounded-md border border-red-500 bg-white text-red-500 text-[12.5px] font-bold hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
+              className="flex-1 px-2 py-2.5 rounded-md border border-red-500 bg-white text-red-500 text-[12.5px] font-medium hover:bg-gray-50 active:bg-gray-100 transition-colors cursor-pointer disabled:opacity-50 text-center"
             >
               Reset
             </button>
@@ -712,7 +712,7 @@ export default function PurchaseRequisitionActions({
               type="button"
               disabled={isSubmittingReview || loadingAvailableUsers}
               onClick={handleSubmitComment}
-              className="flex-[1.5] px-2 py-2.5 rounded-md bg-[#063E89] text-white text-[12.5px] font-bold shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 text-center"
+              className="flex-[1.5] px-2 py-2.5 rounded-md bg-[#063E89] text-white text-[12.5px] font-medium shadow-sm hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 text-center"
             >
               {isSubmittingReview ? (
                 <>

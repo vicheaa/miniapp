@@ -53,7 +53,7 @@ export default function TaskCard({
       onClick={onClick}
     >
       {/* Header Row */}
-      <div className="flex items-start justify-between gap-2 mb-3">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-start gap-2 min-w-0 flex-1">
           <div className="pt-0.5 shrink-0">
             {task.completed ? (
@@ -67,16 +67,16 @@ export default function TaskCard({
             )}
           </div>
           <div className="flex flex-col min-w-0 flex-1">
-            <span className="font-bold text-gray-900 text-[14px] truncate leading-tight">
+            <span className="font-semibold text-gray-900 text-[14px] truncate leading-tight">
               {task.instanceInfo.businessKey}
             </span>
-            <span className="text-[12.5px] font-medium text-gray-500 truncate mt-0.5">
+            <span className="text-[12.5px] text-gray-500 truncate mt-0.5">
               {task.instanceInfo.processName}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <StatusBadge status={task.taskAction?? 'Pending'} />
           <button
             type="button"
@@ -95,8 +95,8 @@ export default function TaskCard({
       <div className="flex flex-col gap-[7px]">
         {rows.map((row, i) => (
           <div key={i} className="flex items-baseline justify-between gap-4">
-            <span className="text-[13px] text-gray-400 font-medium shrink-0">{row.label}</span>
-            <span className="text-[13px] font-medium text-gray-800 text-right truncate">{row.value}</span>
+            <span className="text-[13px] text-gray-400 shrink-0">{row.label}</span>
+            <span className="text-[13px] text-gray-800 text-right truncate">{row.value}</span>
           </div>
         ))}
       </div>

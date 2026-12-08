@@ -48,7 +48,7 @@ function LoadingMore({ t }: { t: (k: string) => string }) {
         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
       </svg>
-      <span className="text-[12px] text-gray-400 font-medium">{t('workflow.loading_more')}</span>
+      <span className="text-[12px] text-gray-400">{t('workflow.loading_more')}</span>
     </div>
   );
 }
@@ -221,7 +221,7 @@ export default function TaskListPage() {
 
       {/* Task Count & Filter Row */}
       <div className="px-4 pt-3.5 pb-1 flex items-center justify-between shrink-0 select-none">
-        <span className="text-[12.5px] text-gray-450 font-bold uppercase tracking-wider">
+        <span className="text-[12.5px] text-gray-450 font-medium uppercase tracking-wider">
           {!isDelayedLoading && !error && total > 0
             ? `${filteredTasks.length} / ${total} ${t('home.tasks')}`
             : ''}
@@ -230,7 +230,7 @@ export default function TaskListPage() {
         {/* Dropdown filter (Only for approvals / non-myRequest mode) */}
         {!isFilterBtndisable && !myRequest && (
           <DropdownMenu open={isFilterOpen} onOpenChange={setFilterOpen}>
-            <DropdownMenuTrigger className="flex items-center gap-0.5 py-1 pl-1 pr-1 text-[13.5px] font-extrabold text-[#063E89] cursor-pointer select-none outline-none">
+            <DropdownMenuTrigger className="flex items-center gap-0.5 py-1 pl-1 pr-1 text-[13.5px] font-medium text-[#063E89] cursor-pointer select-none outline-none">
               <span>
                 {
                 filter === 'ASSIGNED' ? t('workflow.my_tasks') : 
@@ -273,7 +273,7 @@ export default function TaskListPage() {
                 key={opt.id}
                 type="button"
                 onClick={() => setStatusFilter(opt.id)}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
                   isActive
                     ? opt.id === 'OPEN'
                       ? 'bg-sky-100 text-sky-800 border border-sky-300 ring-1 ring-sky-400/30'
@@ -319,7 +319,7 @@ export default function TaskListPage() {
                 key={opt.id}
                 type="button"
                 onClick={() => setStatusFilter(opt.id)}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
                   isActive
                     ? opt.id === 'ALL'
                       ? 'bg-[#063E89] text-white shadow-sm ring-1 ring-[#063E89]'
@@ -389,7 +389,7 @@ export default function TaskListPage() {
             {/* End of list */}
             {!hasNextPage && allTasks.length > 0 && (
               <div className="text-center py-4">
-                <span className="text-[12px] text-gray-400 font-medium">{t('workflow.no_more_tasks')}</span>
+                <span className="text-[12px] text-gray-400">{t('workflow.no_more_tasks')}</span>
               </div>
             )}
           </div>
@@ -410,7 +410,7 @@ export default function TaskListPage() {
                 className="flex items-center gap-3.5 w-full px-6 py-[13px] cursor-pointer"
               >
                 <Eye size={18} className='text-gray-600' />
-                <span className="text-[15px] font-medium">{t('workflow.detail')}</span>
+                <span className="text-[15px]">{t('workflow.detail')}</span>
               </button>
 
               <button
@@ -422,7 +422,7 @@ export default function TaskListPage() {
                 className="flex items-center gap-3.5 w-full px-6 py-[13px] cursor-pointer"
               >
                 <Workflow size={18} className='text-gray-600' />
-                <span className="text-[15px] font-medium">{t('workflow.view_diagram')}</span>
+                <span className="text-[15px]">{t('workflow.view_diagram')}</span>
               </button>
 
               <button
@@ -431,7 +431,7 @@ export default function TaskListPage() {
                 className="flex items-center gap-3.5 w-full px-6 py-[13px] cursor-pointer"
               >
                 <Users size={18} className='text-gray-600' />
-                <span className="text-[15px] font-medium">{t('workflow.approvers')}</span>
+                <span className="text-[15px]">{t('workflow.approvers')}</span>
               </button>
 
               {!myRequest && (
@@ -445,12 +445,12 @@ export default function TaskListPage() {
                     {activeMenuTask.claimed ? (
                       <>
                         <Ban size={18} className='text-gray-600' />
-                        <span className="text-[15px] font-medium">{t('workflow.unclaim')}</span>
+                        <span className="text-[15px]">{t('workflow.unclaim')}</span>
                       </>
                     ) : (
                       <>
                         <UserCheck size={18} className='text-gray-600' />
-                        <span className="text-[15px] font-medium">{t('workflow.claim')}</span>
+                        <span className="text-[15px]">{t('workflow.claim')}</span>
                       </>
                     )}
                   </button>
@@ -464,7 +464,7 @@ export default function TaskListPage() {
                     className="flex items-center gap-3.5 w-full px-6 py-[13px] cursor-pointer"
                   >
                     <User size={18} className='text-gray-600' />
-                    <span className="text-[15px] font-medium">{t('workflow.assign')}</span>
+                    <span className="text-[15px]">{t('workflow.assign')}</span>
                   </button>
 
                   {/* Separator */}
@@ -490,7 +490,7 @@ export default function TaskListPage() {
                         className="flex items-center gap-3.5 w-full px-6 py-[13px] cursor-pointer"
                       >
                         <SendHorizontal size={18} className='text-gray-600' />
-                        <span className="text-[15px] font-medium">{act.name}</span>
+                        <span className="text-[15px]">{act.name}</span>
                       </button>
                     ));
                   })()}

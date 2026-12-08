@@ -1,5 +1,5 @@
 import type { WorkflowTaskPage } from '../../types/workflow';
-import { getHeaders } from '../api-header';
+import { fetchWorkflow, WorkflowAuthError } from './workflow-fetch';
 import type {
   TaskInstanceData,
   BasicContactInfo,
@@ -17,9 +17,9 @@ export async function fetchTaskReportPdf(
   processDefKey: string,
   signal?: AbortSignal,
 ): Promise<Blob> {
-  const res = await fetch('/services/reports/api/export/report/export-form/type/PDF', {
+  const res = await fetchWorkflow('/services/reports/api/export/report/export-form/type/PDF', {
     method: 'POST',
-    headers: { ...getHeaders(), Accept: 'application/pdf' },
+    headers: { Accept: 'application/pdf' },
     body: JSON.stringify({ processInstId, processDefKey }),
     signal,
   });
@@ -44,16 +44,15 @@ export async function fetchWorkflowTasks(
   taskStatus?: string[],
   buKeys?: string[],
 ): Promise<WorkflowTaskPage> {
-  const url = `/services/central/api/name/task-page/list-paging/page/${page}/size/${size}`;
+  const url = `/services/central/api/name/task-page/list-paging/page/${page}/size/${size}` as const;
 
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({
       filter: filter ?? "AVAILABLE",
       latest: latest ?? true,
       myRequest: myRequest ?? false,
-      buKeys: buKeys && buKeys.length > 0 ? buKeys : ["PR", "NCM", "PO"],
+      buKeys: buKeys && buKeys.length > 0 ? buKeys : ["PR", "NCM", "PO", "PO-OFL"],
       ...(taskStatus && taskStatus.length > 0 && { taskStatus }),
       ...(searchValue && { searchValue }),
     })
@@ -75,9 +74,8 @@ export async function fetchWorkflowTasks(
 export async function claimTask(taskId: string): Promise<any> {
   const url = `/services/central/api/name/task-claim/exec`;
 
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: taskId })
   });
   if (!res.ok) throw new Error(`Claim task API error: ${res.status} ${res.statusText}`);
@@ -91,9 +89,8 @@ export async function claimTask(taskId: string): Promise<any> {
 export async function unclaimTask(taskId: string): Promise<any> {
   const url = `/services/central/api/name/task-unclaim/exec`;
 
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: taskId })
   });
   if (!res.ok) throw new Error(`Unclaim task API error: ${res.status} ${res.statusText}`);
@@ -106,9 +103,8 @@ export async function unclaimTask(taskId: string): Promise<any> {
  */
 export async function fetchTaskInstanceData(taskId: string): Promise<TaskInstanceData> {
   const url = `/services/workflow/api/v1/workflow/name/fetchInstanceData/find`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: taskId, type: 'task' }),
   });
   if (!res.ok) throw new Error(`Failed to fetch instance data: ${res.statusText}`);
@@ -120,10 +116,9 @@ export async function fetchTaskInstanceData(taskId: string): Promise<TaskInstanc
  * Fetch process flow details (API 3).
  */
 export async function fetchProcessFlowDetail(processInstanceId: string): Promise<ProcessFlowDetail> {
-  const url = `/services/pro/api/name/detail-by-process-flow/find`;
-  const res = await fetch(url, {
+  const url = `/services/pro/api/name/fetch-po-request-by-instance-id/find`;
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: processInstanceId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch process flow details: ${res.statusText}`);
@@ -135,9 +130,8 @@ export async function fetchProcessFlowDetail(processInstanceId: string): Promise
  */
 export async function fetchBasicContactInfo(username: string): Promise<BasicContactInfo> {
   const url = `/services/hrm/api/name/fetch-basic-contact-info/find`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: username }),
   });
   if (!res.ok) throw new Error(`Failed to fetch basic contact info: ${res.statusText}`);
@@ -146,9 +140,8 @@ export async function fetchBasicContactInfo(username: string): Promise<BasicCont
 
 export async function fetchFilesMetadata(fileIds: string[]): Promise<FileMetadata[]> {
   const url = `/services/files/api/name/list-files-by-ids/list`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ list: fileIds }),
   });
   if (!res.ok) throw new Error(`Failed to fetch files metadata: ${res.statusText}`);
@@ -172,12 +165,9 @@ export async function fetchFileBlob(fileId: string, fileMeta?: FileMetadata): Pr
   }
 
   // Primary endpoint: GET /services/files/api/file/${fileId}
-  const primaryUrl = `/services/files/api/file/${fileId}`;
+  const primaryUrl = `/services/files/api/file/${fileId}` as const;
   try {
-    const res = await fetch(primaryUrl, {
-      method: 'GET',
-      headers: getHeaders(),
-    });
+    const res = await fetchWorkflow(primaryUrl, { method: 'GET' });
     if (res.ok) {
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json') || contentType.includes('image/') || contentType.includes('pdf')) {
@@ -188,11 +178,12 @@ export async function fetchFileBlob(fileId: string, fileMeta?: FileMetadata): Pr
       }
     }
   } catch (err) {
+    if (err instanceof WorkflowAuthError) throw err;
     console.warn(`Primary fetch failed for ${primaryUrl}:`, err);
   }
 
   // Fallbacks
-  const attempts: { url: string; method: 'GET' | 'POST'; body: any }[] = [
+  const attempts: { url: `/services/${string}`; method: 'GET' | 'POST'; body: { id: string } | null }[] = [
     { url: `/services/files/api/name/get-file-by-id/find`, method: 'POST', body: { id: fileId } },
     { url: `/services/files/api/name/download-file-by-id/find`, method: 'POST', body: { id: fileId } },
     { url: `/services/files/api/name/download-file/find`, method: 'POST', body: { id: fileId } },
@@ -201,14 +192,10 @@ export async function fetchFileBlob(fileId: string, fileMeta?: FileMetadata): Pr
 
   for (const ep of attempts) {
     try {
-      const options: RequestInit = {
+      const res = await fetchWorkflow(ep.url, {
         method: ep.method,
-        headers: getHeaders(),
-      };
-      if (ep.body) {
-        options.body = JSON.stringify(ep.body);
-      }
-      const res = await fetch(ep.url, options);
+        ...(ep.body && { body: JSON.stringify(ep.body) }),
+      });
       if (res.ok) {
         const contentType = res.headers.get('content-type') || '';
         if (!contentType.includes('application/json') || contentType.includes('image/') || contentType.includes('pdf')) {
@@ -219,7 +206,7 @@ export async function fetchFileBlob(fileId: string, fileMeta?: FileMetadata): Pr
         }
       }
     } catch (err) {
-      // Continue
+      if (err instanceof WorkflowAuthError) throw err;
     }
   }
 
@@ -229,9 +216,8 @@ export async function fetchFileBlob(fileId: string, fileMeta?: FileMetadata): Pr
 
 export async function fetchBudgetCodesByDept(deptId: number, buId: number): Promise<BudgetCode[]> {
   const url = `/services/pro/api/name/list-budget-code-by-dept/list`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ deptId: deptId, buId: buId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch budget codes: ${res.status} ${res.statusText}`);
@@ -245,12 +231,8 @@ export async function uploadFiles(files: File[]): Promise<{ fileId: string; publ
     formData.append('files', file);
   }
 
-  const headers = { ...getHeaders() } as Record<string, string>;
-  delete headers['Content-Type'];
-
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers,
     body: formData,
   });
   if (!res.ok) throw new Error(`Failed to upload files: ${res.status} ${res.statusText}`);
@@ -269,9 +251,8 @@ export async function saveBudgetReview(body: {
   comment?: string;
 }): Promise<any> {
   const url = `/services/pro/api/name/save-budget-review/exec`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Failed to save budget review: ${res.status} ${res.statusText}`);
@@ -292,9 +273,8 @@ export async function completeTask(body: {
   fetchCurrentTask?: boolean;
 }): Promise<any> {
   const url = `/services/workflow/api/v1/workflow/name/completeTask/exec`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Failed to complete task: ${res.status} ${res.statusText}`);
@@ -306,9 +286,8 @@ export async function completeTask(body: {
  */
 export async function fetchFmaNewStaffRequestDetail(processInstanceId: string): Promise<FnsRequestDetail> {
   const url = `/services/hrm/api/name/fetch-item-fma-new-staff-request/find`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: processInstanceId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch FNS request detail: ${res.statusText}`);
@@ -318,9 +297,8 @@ export async function fetchFmaNewStaffRequestDetail(processInstanceId: string): 
 /** Fetch FMA NCM request detail by process instance ID. */
 export async function fetchFmaNCMDetail(processInstanceId: string): Promise<NCMRequestDetail> {
   const url = `/services/fma/api/name/detail-by-process-flow/find`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: processInstanceId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch NCM request detail: ${res.status} ${res.statusText}`);
@@ -346,9 +324,8 @@ export interface BpmnDiagramResponse {
  */
 export async function fetchBpmnDiagram(procInstId: string): Promise<BpmnDiagramResponse> {
   const url = `/services/workflow/api/v1/workflow/name/fetchDiagram/find`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: procInstId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch BPMN diagram: ${res.status} ${res.statusText}`);
@@ -369,9 +346,8 @@ export interface TaskUserDestination {
  */
 export async function fetchTaskUserDestList(taskId: string): Promise<TaskUserDestination[]> {
   const url = `/services/workflow/api/v1/workflow/name/userDestList/list`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ id: taskId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch user destination list: ${res.status} ${res.statusText}`);
@@ -393,9 +369,8 @@ export interface AvailableUser {
  */
 export async function fetchAvailableUsers(procInstId: string): Promise<AvailableUser[]> {
   const url = `/services/workflow/api/v1/workflow/name/list-available-users-task/list`;
-  const res = await fetch(url, {
+  const res = await fetchWorkflow(url, {
     method: 'POST',
-    headers: getHeaders(),
     body: JSON.stringify({ procInstId }),
   });
   if (!res.ok) throw new Error(`Failed to fetch available users: ${res.status} ${res.statusText}`);

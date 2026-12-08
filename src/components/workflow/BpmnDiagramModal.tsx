@@ -134,14 +134,21 @@ export default function BpmnDiagramModal({
     const container = containerRef.current;
     container.innerHTML = '';
 
+    const fontFamily = getComputedStyle(container).fontFamily;
     const viewer = new NavigatedViewer({
       container,
+      textRenderer: { defaultStyle: { fontFamily } },
     });
     viewerRef.current = viewer;
 
-    viewer
-      .importXML(diagramData.bpmn20Xml)
+    // BPMN measures labels during import, so load both scripts before layout.
+    Promise.resolve(document.fonts?.load(`12px ${fontFamily}`, 'Workflow ក'))
+      .catch(() => undefined)
       .then(() => {
+        if (viewerRef.current === viewer) return viewer.importXML(diagramData.bpmn20Xml);
+      })
+      .then(() => {
+        if (viewerRef.current !== viewer) return;
         const canvas = viewer.get('canvas') as any;
         const elementRegistry = viewer.get('elementRegistry') as any;
         const eventBus = viewer.get('eventBus') as any;
@@ -190,6 +197,7 @@ export default function BpmnDiagramModal({
         });
       })
       .catch((err: any) => {
+        if (viewerRef.current !== viewer) return;
         console.error('[BpmnDiagramModal] Error importing XML:', err);
         setError('Failed to render BPMN diagram XML.');
       });
@@ -392,7 +400,7 @@ export default function BpmnDiagramModal({
         <div className="px-4 py-3 border-b border-gray-150 flex items-center justify-between bg-gray-50/90 shrink-0 select-none">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#063E89]" />
-            <h3 className="text-[14px] sm:text-[15px] font-bold text-gray-900 truncate">
+            <h3 className="text-[14px] sm:text-[15px] font-semibold text-gray-900 truncate">
               {title || t('workflow.view_diagram') || 'BPMN Diagram'}
             </h3>
           </div>
@@ -406,7 +414,7 @@ export default function BpmnDiagramModal({
         </div>
 
         {/* Legend / Status Hint Bar */}
-        <div className="px-4 py-2 bg-gray-100/70 border-b border-gray-200/60 flex items-center gap-4 text-[11px] font-medium text-gray-600 overflow-x-auto shrink-0 select-none">
+        <div className="px-4 py-2 bg-gray-100/70 border-b border-gray-200/60 flex items-center gap-4 text-[11px] text-gray-600 overflow-x-auto shrink-0 select-none">
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />
             <span>Active Task</span>
@@ -425,14 +433,14 @@ export default function BpmnDiagramModal({
           {loading && (
             <div className="flex flex-col items-center gap-2 text-gray-500 z-10">
               <Loader2 size={32} className="animate-spin text-[#063E89]" />
-              <span className="text-[13px] font-medium">{t('global.loading') || 'Loading diagram...'}</span>
+              <span className="text-[13px]">{t('global.loading') || 'Loading diagram...'}</span>
             </div>
           )}
 
           {error && !loading && (
             <div className="flex flex-col items-center gap-2 text-red-500 p-6 text-center z-10">
               <AlertCircle size={32} />
-              <p className="text-[13px] font-semibold">{error}</p>
+              <p className="text-[13px] font-medium">{error}</p>
             </div>
           )}
 
@@ -488,12 +496,12 @@ export default function BpmnDiagramModal({
         <DrawerContent className="max-w-[480px] mx-auto pb-6">
           <DrawerHeader className="text-left pb-2 border-b border-gray-100">
             <div className="flex items-center justify-between gap-2">
-              <DrawerTitle className="text-[16px] font-bold text-gray-900 truncate">
+              <DrawerTitle className="text-[16px] font-semibold text-gray-900 truncate">
                 {selectedTask?.taskName}
               </DrawerTitle>
               {selectedTask && (
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
                     selectedTask.isActive
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                       : 'bg-gray-100 text-gray-700 border border-gray-300'
@@ -512,10 +520,10 @@ export default function BpmnDiagramModal({
             {destListLoading ? (
               <div className="flex flex-col items-center justify-center py-8 gap-2 text-gray-400">
                 <Loader2 size={24} className="animate-spin text-[#063E89]" />
-                <span className="text-[12px] font-medium">Loading assignees...</span>
+                <span className="text-[12px]">Loading assignees...</span>
               </div>
             ) : destListError ? (
-              <div className="p-4 rounded-xl bg-red-50 text-red-600 text-[12.5px] font-medium text-center">
+              <div className="p-4 rounded-xl bg-red-50 text-red-600 text-[12.5px] text-center">
                 {destListError}
               </div>
             ) : !userDestList || userDestList.length === 0 ? (
@@ -536,15 +544,15 @@ export default function BpmnDiagramModal({
                     >
                       {/* Top User Info Row */}
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-[#063E89] text-white font-bold text-[13px] flex items-center justify-center shrink-0 shadow-xs">
+                        <div className="w-9 h-9 rounded-full bg-[#063E89] text-white font-semibold text-[13px] flex items-center justify-center shrink-0 shadow-xs">
                           {initials}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-[13.5px] font-bold text-gray-900 truncate">
+                          <h4 className="text-[13.5px] font-semibold text-gray-900 truncate">
                             {fullName}
                           </h4>
-                          <p className="text-[11.5px] text-gray-500 font-medium truncate">
-                            Emp No: <span className="text-gray-800 font-semibold">{userItem.empNo || '—'}</span> · User ID: <span className="text-gray-800 font-semibold">{userItem.userId || '—'}</span>
+                          <p className="text-[11.5px] text-gray-500 truncate">
+                            Emp No: <span className="text-gray-800 font-medium">{userItem.empNo || '—'}</span> · User ID: <span className="text-gray-800 font-medium">{userItem.userId || '—'}</span>
                           </p>
                         </div>
                       </div>
@@ -552,26 +560,26 @@ export default function BpmnDiagramModal({
                       {/* Dates Timeline */}
                       <div className="pt-2 border-t border-gray-200/60 flex flex-col gap-1 text-[11.5px]">
                         <div className="flex items-center justify-between text-gray-600">
-                          <span className="flex items-center gap-1 text-gray-400 font-medium">
+                          <span className="flex items-center gap-1 text-gray-400">
                             <Clock size={12} />
                             Started:
                           </span>
-                          <span className="font-semibold text-gray-800">
+                          <span className="font-medium text-gray-800">
                             {formatDateTimeCompact(userItem.startedDate)}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between text-gray-600">
-                          <span className="flex items-center gap-1 text-gray-400 font-medium">
+                          <span className="flex items-center gap-1 text-gray-400">
                             <CheckCircle2 size={12} />
                             Ended:
                           </span>
                           {userItem.endedDate ? (
-                            <span className="font-semibold text-gray-800">
+                            <span className="font-medium text-gray-800">
                               {formatDateTimeCompact(userItem.endedDate)}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-300">
                               In Progress
                             </span>
                           )}
@@ -600,7 +608,7 @@ export default function BpmnDiagramModal({
 
         .bpmn-highlight-active .djs-visual > text {
           fill: #15803d !important;
-          font-weight: 600 !important;
+          font-weight: 500 !important;
           cursor: pointer !important;
         }
 
@@ -616,7 +624,7 @@ export default function BpmnDiagramModal({
 
         .bpmn-highlight-inactive .djs-visual > text {
           fill: #4b5563 !important;
-          font-weight: 500 !important;
+          font-weight: 400 !important;
           cursor: pointer !important;
         }
 

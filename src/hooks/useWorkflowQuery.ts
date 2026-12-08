@@ -7,7 +7,7 @@ import { useDebounce } from './useDebounce';
 const PAGE_SIZE = 20;
 
 export function useWorkflowTasksInfiniteQuery() {
-  const token = useMiniAppStore((s) => s.authToken);
+  const isSignedIn = useMiniAppStore((s) => !!s.authToken);
   const superApp = useMiniAppStore((s) => s.superApp);
   const searchQuery = useWorkflowStore((s) => s.searchQuery);
   const filter = useWorkflowStore((s) => s.filter);
@@ -57,7 +57,6 @@ export function useWorkflowTasksInfiniteQuery() {
   return useInfiniteQuery({
     queryKey: [
       'workflowTasks',
-      token,
       debouncedSearchQuery,
       effectiveFilter,
       taskStatuses,
@@ -67,7 +66,6 @@ export function useWorkflowTasksInfiniteQuery() {
       buKeys,
     ],
     queryFn: async ({ pageParam = 0 }) => {
-      if (!token) return { items: [], page: 0, pageSize: PAGE_SIZE, total: 0 };
       try {
         return await fetchWorkflowTasks(
           pageParam,
@@ -94,6 +92,6 @@ export function useWorkflowTasksInfiniteQuery() {
       }
       return undefined;
     },
-    enabled: !!token,
+    enabled: isSignedIn,
   });
 }
