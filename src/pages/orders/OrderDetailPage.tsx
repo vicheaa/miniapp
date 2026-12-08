@@ -8,6 +8,7 @@ import { useMiniAppStore } from '../../store/miniAppStore';
 import { productName } from '../product/catalog';
 import Icon from '../product/component/Icon';
 import ProductImage from '../product/component/ProductImage';
+import OrderAttachments from './OrderAttachments';
 import OrdersError from './OrdersError';
 import { orderDate, orderDateTime, orderDetailBackTarget, orderMapUrl, orderNumber, orderStatus, orderUnit } from './presentation';
 
@@ -110,6 +111,7 @@ export default function OrderDetailPage() {
               </li>)}
             </ul>}
           </section>
+          <OrderAttachments key={`${sessionVersion}:${order.id}`} attachments={order.attachments} />
         </>}
       </div>
     </main>

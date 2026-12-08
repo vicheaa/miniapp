@@ -3,7 +3,10 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createServer as createHttpServer } from 'node:http';
 import { once } from 'node:events';
 import { createServer } from 'vite';
-import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
+import { InfiniteQueryObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 let vite, server, sales, presentation, estimates, session, origin, infiniteStaffOrderHistoryOptions;
 let lastRequest, summaryBody, historyBody, detailBody, status, delay, calls;
@@ -193,6 +196,42 @@ test('order detail HTTP: ID and bearer token reach the endpoint; nested products
 test('order detail: invalid IDs are rejected without sending requests', async () => {
   for (const id of [0, -1, NaN, Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1]) await assert.rejects(sales.getStaffOrderDetail(id), /Invalid order ID/);
   assert.equal(calls, 0);
+});
+
+test('order detail: saved attachments appear below items as read-only previews and links', async () => {
+  const { default: OrderDetailPage } = await vite.ssrLoadModule('/src/pages/orders/OrderDetailPage.tsx');
+  const { MiniAppNavigationProvider } = await vite.ssrLoadModule('/src/components/MiniAppNavigation.tsx');
+  const photo = 'http://10.0.12.247:85/services/files/public/20261208_134655_716_d8370d.jpg';
+  const document = 'https://files.example.test/services/files/public/proof%20of%20payment.pdf';
+  const client = new QueryClient();
+  session.getState().setLanguage('en');
+  const detailKey = ['staff-orders', 'detail', session.getInitialState().sessionVersion, 25];
+  const render = async () => {
+    client.setQueryData(detailKey, await sales.getStaffOrderDetail(25));
+    return renderToStaticMarkup(h(QueryClientProvider, { client },
+      h(MemoryRouter, { initialEntries: ['/orders/25'] }, h(MiniAppNavigationProvider, null,
+        h(Routes, null, h(Route, { path: '/orders/:orderId', element: h(OrderDetailPage) })),
+      )),
+    ));
+  };
+
+  try {
+    detailBody.attachments = [photo, document, 'javascript:void(0)', null];
+    const html = await render();
+    assert.match(html, /id="order-items-title".*id="order-detail-attachments-title"/s);
+    assert.ok(html.includes(`src="${photo}"`));
+    assert.match(html, /aria-label="Preview photo 20261208_134655_716_d8370d\.jpg"/);
+    assert.ok(html.includes(`href="${document}"`));
+    assert.match(html, /proof of payment\.pdf<\/a>/);
+    assert.doesNotMatch(html, /checkout-attachment-remove|javascript:void/);
+
+    for (const attachments of [undefined, null, [], ['invalid']]) {
+      detailBody.attachments = attachments;
+      const withoutAttachments = await render();
+      assert.match(withoutAttachments, /id="order-items-title"/);
+      assert.doesNotMatch(withoutAttachments, /order-detail-attachments-title/);
+    }
+  } finally { client.clear(); }
 });
 
 test('order detail HTTP: wrong IDs and invalid envelopes are errors', async () => {

@@ -416,8 +416,9 @@ using quantity multiplied by the current product unit price, less any supplied
 line discount. Missing discounts are treated as zero for this estimate. Line
 subtotals and discounts round to cents before summing; unavailable or invalid
 prices leave the affected amount and total unavailable. These estimates exclude
-tax and are not confirmed historical totals. VAT, KHR conversion, and attachment
-sections require additional API fields. Back returns
+tax and are not confirmed historical totals. VAT and KHR conversion require
+additional API fields. Saved attachments appear below the items, with full-screen
+photo previews and links for other files. Back returns
 to the source view, retaining history pagination in `#/orders?page=...`.
 The detail content uses flat white cards on a light gray background: customer/status header, combined
 order-number/date line, phone/salesperson/delivery rows, borderless item rows,

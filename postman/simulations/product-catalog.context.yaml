@@ -2,6 +2,13 @@ purpose:
   stands_in_for: Central staff-order categories, products, order submission, employee order history, summary, media, and the Google Maps JavaScript/geocoding interface used by checkout.
   unblocks: Sales dashboard, catalog, and checkout date/location HTTP integration and mobile UI checks without credentials, Google charges, or real orders.
 assumptions:
+  - id: order-detail-attachments
+    status: supported
+    claim: The reported Central order detail response exposes saved attachments as public URL strings.
+    reason: The user supplied an order detail response with an HTTP JPG URL in attachments. The existing catalog fixture returns saved attachment URLs on detail reads.
+    verification: On 2026-12-08, Chrome loaded a PI from the existing local Postman simulation, opened the photo preview full-screen in portrait and landscape, and closed it with the close button and Escape. File links appeared for a PDF and a simulated image 404. The supplied JPG URL was served with a local image fixture. An older PI without attachments had no attachment section. The live file host and installed WebView were outside this check.
+    source: User-provided order detail response, src/pages/orders/OrderAttachments.tsx, src/components/ui/AttachmentItem.tsx, scripts/check-sales.test.js, and postman/mocks/product-catalog/default.js.
+    updated_at: '2026-12-08'
   - id: checkout-attachment-photo-sources
     status: supported
     claim: The checkout accepts camera and gallery files into the same draft and submits them through the existing multipart attachment flow.
