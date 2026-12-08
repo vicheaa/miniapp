@@ -150,6 +150,130 @@ export interface ProcessFlowDetail {
   fileIds: any[];
 }
 
+export interface PurchaseOrderQuote {
+  quotationNo: string;
+  vendorName: string;
+  priceOffer: number;
+  price: number;
+  selected: boolean;
+}
+
+export interface PurchaseOrderRelatedItem {
+  id: number;
+  itemCode: string;
+  itemName: string;
+  itemDescription: string | null;
+  qty: number;
+  uom: string;
+  price: number;
+  orderedQty: number | null;
+  purchasedQty: number | null;
+  availableQty: number | null;
+  discount: number | null;
+  quotes: PurchaseOrderQuote[] | null;
+  previousPrice: number | null;
+  savingType: string | null;
+}
+
+export interface PurchaseOrderRelatedDocument {
+  id: number;
+  type: string;
+  code: string;
+  description: string | null;
+  requester: string | null;
+  date: string | null;
+  sapDocNo: string | null;
+  vendorName: string | null;
+  validUntil: string | null;
+  items: PurchaseOrderRelatedItem[] | null;
+}
+
+export interface PurchaseOrderLinkedItem {
+  id: number;
+  type: string;
+  code: string;
+  integratedCode: string | null;
+  itemCode: string;
+  itemName: string;
+  description: string | null;
+  uomName: string;
+  discount: number | null;
+  qty: number;
+  price: number;
+  amount: number;
+  amountAfterDiscount: number;
+}
+
+export interface PurchaseOrderItem {
+  id: number;
+  seq: number;
+  itemCode: string;
+  itemName: string;
+  description: string | null;
+  uomName: string;
+  qty: number;
+  price: number;
+  amount: number;
+  discountPercentage: number | null;
+  discountAmount: number | null;
+  amountAfterDiscount: number;
+  remarks: string | null;
+  sourcePrice: number | null;
+  sourceReference: string | null;
+  priceConfirmedBy: string | null;
+  priceConfirmedDate: string | null;
+  overQty: number | null;
+  overReason: string | null;
+  linkedItems: PurchaseOrderLinkedItem[] | null;
+  relatedObjects: PurchaseOrderRelatedDocument[] | null;
+}
+
+export interface PurchaseOrderDetail {
+  id: number;
+  formNo: string;
+  vendorCode: string | null;
+  vendorName: string | null;
+  vendorMinorCode: string | null;
+  contactPerson: string | null;
+  phone1: string | null;
+  phone2: string | null;
+  mailAddress: string | null;
+  address: string | null;
+  billToAddressName: string | null;
+  billToAddress: string | null;
+  payToCode: string | null;
+  shipToAddressName: string | null;
+  shipToAddress: string | null;
+  paymentTerm: string | null;
+  deliveredDate: string | null;
+  isService: boolean;
+  totalAmount: number;
+  discountPercentage: number | null;
+  discountAmount: number | null;
+  tax: number | null;
+  taxAmount: number | null;
+  paymentDue: number;
+  ownerFunction: string | null;
+  buId: number | null;
+  buName?: string | null;
+  proUnitManager: string | null;
+  proUnitManagerName: string | null;
+  remarks: string | null;
+  requestedBy: string | null;
+  createdBy: string | null;
+  workflowStatus: string | null;
+  integratedStatus: string | null;
+  sapDocEntry: number | null;
+  sapDocNo: string | null;
+  postedDate: string | null;
+  lastAction: string | null;
+  lastActionBy: string | null;
+  lastActionDate: string | null;
+  voidReason: string | null;
+  errorMessage: string | null;
+  items: PurchaseOrderItem[] | null;
+}
+
 export interface BudgetCode {
   id: number;
   code: string;

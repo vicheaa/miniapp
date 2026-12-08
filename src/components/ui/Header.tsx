@@ -1,10 +1,12 @@
 import { ChevronLeft } from "lucide-react";
+import type { ReactNode } from 'react';
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
   onBack: () => void;
   backTitle?: string;
+  rightAction?: ReactNode;
 }
 
 let lastBackClickTime = 0;
@@ -14,6 +16,7 @@ export default function Header({
   subtitle,
   onBack,
   backTitle = 'Back',
+  rightAction,
 }: HeaderProps) {
   const handleClick = () => {
     const now = Date.now();
@@ -46,7 +49,7 @@ export default function Header({
         )}
       </div>
 
-      <div className="w-10 shrink-0" />
+      <div className="w-10 shrink-0">{rightAction}</div>
     </header>
   );
 }

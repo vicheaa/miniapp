@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
   FileArchive,
   Loader2,
+  EllipsisVertical,
   X,
 } from 'lucide-react';
 import {
@@ -36,14 +37,17 @@ import {
 } from '@/services/api/workflow-api';
 import { taskRegistry } from './task/registry';
 import DefaultActions from './task/DefaultActions';
+import { PurchaseOrderTotal } from './task/purchase-order';
 import Header from '@/components/ui/Header';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { TaskDetailSkeleton } from '@/components/ui/SkeletonLoader';
 import BpmnDiagramModal from '@/components/workflow/BpmnDiagramModal';
 import PdfPreview from '@/components/workflow/PdfPreview';
+import { taskDetailStyles } from '@/components/workflow/task-detail-styles';
 import {
   Drawer,
   DrawerContent,
+  DrawerDescription,
   DrawerTitle,
 } from '@/components/ui/drawer';
 import { 
@@ -107,6 +111,9 @@ export default function TaskDetailPage() {
   const { t } = useTranslation();
   const superApp = useMiniAppStore((s) => s.superApp);
   const selectedTask = useWorkflowStore((s) => s.selectedTask);
+  const taskPrefix = selectedTask?.instanceInfo.businessKey?.split('-')[0]?.toUpperCase() || '';
+  const isPurchaseOrder = taskPrefix === 'PO';
+  const taskTimeZone = isPurchaseOrder ? 'Asia/Phnom_Penh' : undefined;
   const setSelectedTask = useWorkflowStore((s) => s.setSelectedTask);
   const navigate = useNavigate();
   const { taskId } = useParams<{ taskId: string }>();
@@ -225,6 +232,7 @@ export default function TaskDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [instanceData, setInstanceData] = useState<TaskInstanceData | null>(null);
   const [detail, setDetail] = useState<any>(null);
+  const [detailLoadError, setDetailLoadError] = useState<string | null>(null);
   const [contactInfo, setContactInfo] = useState<BasicContactInfo | null>(null);
   const [filesMap, setFilesMap] = useState<Record<string, FileMetadata>>({});
 
@@ -238,17 +246,29 @@ export default function TaskDetailPage() {
   const [isRequestInfoExpanded, setIsRequestInfoExpanded] = useState(true);
   const [isCurrentStateExpanded, setIsCurrentStateExpanded] = useState(true);
   const [isDiagramOpen, setIsDiagramOpen] = useState(false);
+  const [isViewOptionsOpen, setIsViewOptionsOpen] = useState(false);
+  const viewOptionsButton = useRef<HTMLButtonElement>(null);
+  const pendingView = useRef<'diagram' | 'pdf' | null>(null);
   const [activeTab, setActiveTab] = useState<'data-form' | 'activities' | 'attachments'>('data-form');
 
   const reportInstanceId = instanceData?.task?.instanceId || selectedTask?.instanceId
     || selectedTask?.instanceInfo.processInstanceId || instanceData?.processInstance?.procInstId;
-  const reportProcessDefKey = selectedTask?.instanceInfo.processDefKey
-    || instanceData?.processInstance?.procDefKey || 'requisition_request_process';
+  const reportProcessDefKey = isPurchaseOrder
+    ? 'po_request_process'
+    : selectedTask?.instanceInfo.processDefKey || instanceData?.processInstance?.procDefKey || 'requisition_request_process';
   const reportFileName = `${selectedTask?.instanceInfo.businessKey || 'request-form'}.pdf`;
 
   useEffect(() => {
+    pendingView.current = null;
+    setIsViewOptionsOpen(false);
     setIsReportOpen(false);
+    setIsDiagramOpen(false);
   }, [taskId]);
+
+  const openViewFromOptions = (view: 'diagram' | 'pdf') => {
+    pendingView.current = view;
+    setIsViewOptionsOpen(false);
+  };
 
   useEffect(() => {
     if (!isReportOpen) return;
@@ -384,6 +404,7 @@ export default function TaskDetailPage() {
     setLoading(true);
     setError(null);
     setDetail(null);
+    setDetailLoadError(null);
 
     let instData: TaskInstanceData | null = null;
     let detailData: any = null;
@@ -407,17 +428,20 @@ export default function TaskDetailPage() {
       }
 
       // Fetch process/form details
-      const prefix = selectedTask.instanceInfo.businessKey?.split('-')[0]?.toUpperCase() || '';
-      const taskConfig = taskRegistry[prefix];
+      const taskConfig = taskRegistry[taskPrefix];
       try {
+        const processInstanceId = instData?.processInstance?.procInstId || instData?.task?.instanceId
+          || selectedTask.instanceInfo.processInstanceId || selectedTask.instanceId;
+        if (!processInstanceId) throw new Error('This task has no process instance ID.');
         if (taskConfig?.fetchDetail) {
-          detailData = await taskConfig.fetchDetail(selectedTask.instanceInfo.processInstanceId);
+          detailData = await taskConfig.fetchDetail(processInstanceId);
         } else {
-          detailData = await fetchProcessFlowDetail(selectedTask.instanceInfo.processInstanceId);
+          detailData = await fetchProcessFlowDetail(processInstanceId);
         }
         setDetail(detailData);
-      } catch (detailErr: any) {
+      } catch (detailErr) {
         console.warn('[TaskDetailPage] Error loading workflow details:', detailErr);
+        setDetailLoadError(detailErr instanceof Error ? detailErr.message : 'Failed to load form details.');
       }
 
       let creatorId = '';
@@ -443,7 +467,7 @@ export default function TaskDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedTask]);
+  }, [selectedTask, taskPrefix, queryClient]);
 
   useEffect(() => {
     loadTaskDetails();
@@ -455,9 +479,19 @@ export default function TaskDetailPage() {
   const renderDataFormContent = () => {
     if (!selectedTask) return null;
 
-    const key = selectedTask.instanceInfo.businessKey || '';
-    const prefix = key.split('-')[0]?.toUpperCase() || '';
-    const taskConfig = taskRegistry[prefix];
+    const taskConfig = taskRegistry[taskPrefix];
+
+    if (detailLoadError) {
+      return (
+        <div className="rounded-md bg-white p-5 text-center text-[13px]">
+          <p role="alert" className="break-words text-gray-700">{detailLoadError}</p>
+          <button type="button" onClick={() => void loadTaskDetails(true)}
+            className="mt-2 min-h-11 rounded-md px-4 font-medium text-blue-700 active:bg-blue-50">
+            Retry
+          </button>
+        </div>
+      );
+    }
 
     if (taskConfig && detail) {
       const FormComponent = taskConfig.Form;
@@ -492,9 +526,23 @@ export default function TaskDetailPage() {
 
       <Header
         title={selectedTask?.instanceInfo.businessKey || t('workflow.detail')}
-        subtitle={selectedTask?.instanceInfo.processName || ''}
+        subtitle={isPurchaseOrder ? t('workflow.po.title') : selectedTask?.instanceInfo.processName}
         onBack={handleBack}
         backTitle="Back"
+        rightAction={isPurchaseOrder && (
+          <button
+            ref={viewOptionsButton}
+            type="button"
+            aria-label={t('workflow.task_options')}
+            aria-haspopup="dialog"
+            aria-expanded={isViewOptionsOpen}
+            disabled={showContentLoading || !!error}
+            onClick={() => setIsViewOptionsOpen(true)}
+            className="grid h-10 w-10 cursor-pointer place-items-center rounded-full text-gray-800 active:bg-gray-100 disabled:opacity-50"
+          >
+            <EllipsisVertical size={22} aria-hidden="true" />
+          </button>
+        )}
       />
 
       <div className="flex-1 overflow-y-auto pb-4 flex flex-col">
@@ -517,14 +565,14 @@ export default function TaskDetailPage() {
         ) : (
           <div className="p-3.5 flex flex-col gap-3.5 slide-up">
             <div className="overflow-hidden flex flex-col gap-2">
-                <div className="bg-white px-4 py-3 flex flex-col gap-3 text-[13px] rounded-md border border-[rgba(229,231,235,0.5)]">
+                <div className={`${taskDetailStyles.card} flex flex-col gap-3 px-4 py-3`}>
                   <button
                     onClick={() => setIsRequestInfoExpanded(!isRequestInfoExpanded)}
                     className="w-full flex items-center justify-between text-left cursor-pointer"
                   >
-                    <span className="text-[14px] font-semibold text-gray-800">{t('workflow.request_info')}</span>
+                    <span className={taskDetailStyles.heading}>{t('workflow.request_info')}</span>
                     <div className="flex items-center gap-1.5">
-                      <StatusBadge status={instanceData?.task?.workflowStatus || selectedTask?.workflowStatus || detail?.processStatus || instanceData?.processInstance?.state || 'PENDING'} />
+                      <StatusBadge status={instanceData?.task?.workflowStatus || selectedTask?.workflowStatus || detail?.workflowStatus || detail?.processStatus || instanceData?.processInstance?.state || 'PENDING'} />
                       <ChevronDown
                         size={16}
                         className={`text-gray-400 transition-transform duration-200 ${
@@ -535,12 +583,12 @@ export default function TaskDetailPage() {
                   </button>
 
                   {isRequestInfoExpanded && (
-                    <div className="flex flex-col gap-3 pt-1 border-t border-[rgba(243,244,246,0.6)] mt-1">
+                    <div className={`${taskDetailStyles.divider} mt-1 flex flex-col gap-3 pt-1`}>
                       <div className="flex gap-3">
                         <User size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                        <div className="flex-1">
-                          <span className="text-gray-400 block text-[11px]">{t('workflow.requested_by')}</span>
-                          <span className="text-gray-800 font-medium">
+                        <div className="min-w-0 flex-1 break-words">
+                          <span className={`block ${taskDetailStyles.label}`}>{t('workflow.requested_by')}</span>
+                          <span className={taskDetailStyles.value}>
                             {(() => {
                               let nameStr = '—';
                               let titleStr = '';
@@ -574,8 +622,8 @@ export default function TaskDetailPage() {
                       {(contactInfo?.mail || instanceData?.requestor?.email) && (
                         <div className="flex gap-3">
                           <Mail size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                          <div className="flex-1">
-                            <span className="text-gray-400 block text-[11px]">{t('workflow.contact')}</span>
+                          <div className="min-w-0 flex-1 break-words">
+                            <span className={`block ${taskDetailStyles.label}`}>{t('workflow.contact')}</span>
                             <a 
                               href={`mailto:${contactInfo?.mail || instanceData?.requestor?.email}`} 
                               className="text-blue-600 hover:underline"
@@ -589,9 +637,9 @@ export default function TaskDetailPage() {
                       {/* Org / Business Unit */}
                       <div className="flex gap-3">
                         <Building2 size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                        <div className="flex-1">
-                          <span className="text-gray-400 block text-[11px]">{t('workflow.org_info')}</span>
-                          <span className="text-gray-800 font-medium">
+                        <div className="min-w-0 flex-1 break-words">
+                          <span className={`block ${taskDetailStyles.label}`}>{t('workflow.org_info')}</span>
+                          <span className={taskDetailStyles.value}>
                             {instanceData?.requestor?.employee 
                               ? `${instanceData.requestor.employee.department}, ${instanceData.requestor.employee.buName}` 
                               : (detail?.buName || '—')}
@@ -603,12 +651,12 @@ export default function TaskDetailPage() {
                 </div>    
 
                 {/* Current State Box */}
-                <div className="bg-white px-4 py-3 flex flex-col gap-3 text-[13px] rounded-md border border-[rgba(229,231,235,0.5)]">
+                <div className={`${taskDetailStyles.card} flex flex-col gap-3 px-4 py-3`}>
                   <button
                     onClick={() => setIsCurrentStateExpanded(!isCurrentStateExpanded)}
                     className="w-full flex items-center justify-between text-left cursor-pointer"
                   >
-                    <span className="text-[14px] font-semibold text-gray-800">{t('workflow.current_state')}</span>
+                    <span className={taskDetailStyles.heading}>{t('workflow.current_state')}</span>
                     <div className="flex items-center gap-1.5">
                       <StatusBadge status={(instanceData?.task?.completed ?? selectedTask?.completed) ? 'COMPLETED' : 'ACTIVE'} />
                       <ChevronDown
@@ -621,11 +669,11 @@ export default function TaskDetailPage() {
                   </button>
 
                   {isCurrentStateExpanded && (
-                    <div className="flex flex-col gap-3 pt-1 border-t border-[rgba(243,244,246,0.6)] mt-1">
+                    <div className={`${taskDetailStyles.divider} mt-1 flex flex-col gap-3 pt-1`}>
                       {/* Task name / Assignee */}
                       <div className="flex gap-3">
                         <UserCheck size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1 break-words">
                           <span className="font-medium text-gray-800 block">{selectedTask.taskName}</span>
                           <p className="text-gray-500 mt-0.5 text-[12px]">
                             {t('workflow.assigned_to')} <span className="font-medium text-gray-800">{selectedTask.assigneeInfo?.name || selectedTask.assignee || '—'}</span>
@@ -633,26 +681,32 @@ export default function TaskDetailPage() {
                         </div>
                       </div>
 
-                      {/* Task Started Date */}
                       <div className="flex gap-3">
                         <Calendar size={16} className="text-gray-400 mt-0.5 shrink-0" />
-                        <div className="flex-1">
-                          <span className="text-gray-400 block text-[11px]">{t('workflow.task_started_date')}</span>
-                          <span className="text-gray-700 font-medium">
-                            {formatDateTimeCompact(selectedTask.created)}
-                          </span>
-                        </div>
+                        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-3 break-words">
+                          <div className="min-w-0">
+                            <dt className={taskDetailStyles.label}>{t('workflow.task_started_date')}</dt>
+                            <dd className="font-medium text-gray-700">
+                              {formatDateTimeCompact(instanceData?.task?.created || selectedTask.created, taskTimeZone)}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className={taskDetailStyles.label}>{t('workflow.task_ended_date')}</dt>
+                            <dd className="font-medium text-gray-700">
+                              {formatDateTimeCompact(instanceData?.task?.ended || selectedTask.ended, taskTimeZone)}
+                            </dd>
+                          </div>
+                        </dl>
                       </div>
 
-                      {/* View BPMN Diagram Button */}
-                      <button
+                      {!isPurchaseOrder && <button
                         type="button"
                         onClick={() => setIsDiagramOpen(true)}
                         className="mt-1 flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 transition-colors cursor-pointer border border-blue-100/80"
                       >
                         <Eye size={15} />
                         <span>{t('workflow.view_diagram')}</span>
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </div>      
@@ -698,14 +752,14 @@ export default function TaskDetailPage() {
             {/* Data render */}
             {activeTab === 'data-form' && (
               <>
-                <button
+                {!isPurchaseOrder && <button
                   type="button"
                   onClick={() => setIsReportOpen(true)}
                   className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-white hover:bg-blue-50 transition-colors cursor-pointer border border-blue-100"
                 >
                   <FileText size={16} />
-                  View PDF
-                </button>
+                  {t('workflow.view_pdf')}
+                </button>}
                 {renderDataFormContent()}
               </>
             )}
@@ -847,10 +901,13 @@ export default function TaskDetailPage() {
         )}
       </div>
 
+      {isPurchaseOrder && !showContentLoading && !error && activeTab === 'data-form' && detail?.totalAmount != null && (
+        <PurchaseOrderTotal amount={detail.totalAmount} />
+      )}
+
       {/* Action Bottom Bar */}
       {!loading && !error && selectedTask && !selectedTask.completed && !instanceData?.processInstance?.completed && (() => {
-        const prefix = selectedTask.instanceInfo.businessKey?.split('-')[0]?.toUpperCase() || '';
-        const taskConfig = taskRegistry[prefix];
+        const taskConfig = taskRegistry[taskPrefix];
         const ActionsComponent = taskConfig?.Actions || DefaultActions;
         return (
           <ActionsComponent
@@ -863,6 +920,35 @@ export default function TaskDetailPage() {
           />
         );
       })()}
+
+      <Drawer open={isViewOptionsOpen} onOpenChange={setIsViewOptionsOpen}>
+        <DrawerContent
+          className="mx-auto max-w-[480px] bg-white px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const view = pendingView.current;
+            pendingView.current = null;
+            if (view === 'diagram') setIsDiagramOpen(true);
+            else if (view === 'pdf') setIsReportOpen(true);
+            else viewOptionsButton.current?.focus();
+          }}
+        >
+          <DrawerTitle className={`${taskDetailStyles.heading} px-2 py-2`}>{t('workflow.task_options')}</DrawerTitle>
+          <DrawerDescription className="sr-only">{t('workflow.task_view_options')}</DrawerDescription>
+          <div className="flex flex-col">
+            <button type="button" onClick={() => openViewFromOptions('diagram')}
+              className={`flex min-h-11 items-center gap-3 px-2 py-2 text-left active:bg-gray-50 ${taskDetailStyles.value}`}>
+              <Eye size={16} className="text-blue-600" aria-hidden="true" />
+              {t('workflow.view_diagram')}
+            </button>
+            <button type="button" onClick={() => openViewFromOptions('pdf')}
+              className={`flex min-h-11 items-center gap-3 px-2 py-2 text-left active:bg-gray-50 ${taskDetailStyles.divider} ${taskDetailStyles.value}`}>
+              <FileText size={16} className="text-blue-600" aria-hidden="true" />
+              {t('workflow.view_pdf')}
+            </button>
+          </div>
+        </DrawerContent>
+      </Drawer>
 
       {/* BPMN Diagram Modal */}
       <BpmnDiagramModal

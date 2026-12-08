@@ -3,11 +3,24 @@
  *
  * @example formatDateCompact('2026-05-28T09:24:11Z') // "28 May 2026 09:24:11"
  */
-export function formatDateTimeCompact(dateStr?: string | null): string {
+export function formatDateTimeCompact(dateStr?: string | null, timeZone = 'UTC'): string {
   if (!dateStr) return 'N/A';
   try {
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return dateStr;
+
+    if (timeZone !== 'UTC') {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone,
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(date);
+    }
 
     const day = date.getUTCDate();
     const month = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });

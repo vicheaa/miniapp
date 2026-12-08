@@ -117,6 +117,9 @@
         "no_more_tasks": "No more tasks",
         "detail": "Detail",
         "view_diagram": "View Diagram",
+        "view_pdf": "View PDF",
+        "task_options": "Task options",
+        "task_view_options": "Open the workflow diagram or PDF.",
         "approvers": "Approvers",
         "claim": "Claim",
         "unclaim": "Unclaim",
@@ -134,6 +137,7 @@
         "current_state": "Current State",
         "assigned_to": "Assigned to",
         "task_started_date": "Task Started Date",
+        "task_ended_date": "Task Ended Date",
         "data_form": "Data Form",
         "activities": "Activities",
         "attachments": "Attachments",
@@ -146,6 +150,9 @@
         "budget_code_required": "Budget Code Required",
         "created_date": "Created Date",
         "items_list": "Items List",
+        "po": {
+            "title": "Purchase Order"
+        },
         "quantity_uom": "Quantity / UoM",
         "unit_price": "Unit Price",
         "budget_code": "Budget Code",

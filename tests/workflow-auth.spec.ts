@@ -51,6 +51,65 @@ async function mockTaskList(page: Page, shouldReject = (_authorization: string) 
   return headers;
 }
 
+test('shows a forbidden PR form request and retries with the workflow instance ID', async ({ page }) => {
+  const token = 'native-pr-token';
+  const refreshes: string[] = [];
+  await installBridge(page, {
+    initialToken: token,
+    refresh: async (previous) => {
+      refreshes.push(previous);
+      return renewedToken;
+    },
+  });
+
+  await page.route(taskListUrl, (route) => route.fulfill({
+    json: {
+      items: [{
+        taskId: 'pr-task',
+        taskName: 'Function Manager Propose',
+        claimed: true,
+        actions: [],
+        instanceInfo: {
+          businessKey: 'PR-000140',
+          processName: 'Purchase Requisition',
+          processInstanceId: 'stale-list-instance',
+        },
+      }],
+      total: 1,
+    },
+  }));
+  await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
+    json: {
+      task: { taskId: 'pr-task' },
+      processInstance: { procInstId: 'current-pr-instance', state: 'IN_PROGRESS' },
+    },
+  }));
+  const requests: unknown[] = [];
+  await page.route('**/services/pro/api/name/detail-by-process-flow/find', async (route) => {
+    requests.push(route.request().postDataJSON());
+    expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
+    if (requests.length === 1) {
+      await route.fulfill({
+        status: 403,
+        headers: { 'x-request-id': 'gateway-pr-403' },
+        json: { errorCode: 'ACCESS_DENIED' },
+      });
+    }
+    else await route.fulfill({ json: { formNo: 'PR-000140', reason: 'PR details loaded', items: [] } });
+  });
+
+  await page.goto('/');
+  await page.getByText('PR-000140', { exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'The server denied access to this form (HTTP 403). Error code ACCESS_DENIED. Request ID gateway-pr-403.',
+  );
+  await expect(page.getByText('No form details available for this task.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText('PR details loaded')).toBeVisible();
+  expect(requests).toEqual([{ id: 'current-pr-instance' }, { id: 'current-pr-instance' }]);
+  expect(refreshes).toEqual([]);
+});
+
 test('shares a native refresh and replays a rejected workflow request with its original body', async ({ page }) => {
   const refreshes: string[] = [];
   let finishRefresh!: () => void;

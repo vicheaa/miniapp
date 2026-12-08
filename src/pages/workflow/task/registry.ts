@@ -1,6 +1,8 @@
 import React from 'react';
 import PurchaseRequisitionForm from './purchase-requisition';
 import PurchaseRequisitionActions from './purchase-requisition/Actions';
+import PurchaseOrderForm from './purchase-order';
+import PurchaseOrderActions from './purchase-order/Action';
 import FmaNewStaffRequestForm from './fma-new-staff-request';
 import FmaNewStaffRequestActions from './fma-new-staff-request/Actions';
 import ItRequestForm from './it-request';
@@ -9,6 +11,7 @@ import FmaNCMRequestForm from './fma-ncm-request';
 import FmaNCMRequestActions from './fma-ncm-request/Actions';
 import {
   fetchProcessFlowDetail,
+  fetchPurchaseOrderDetail,
   fetchFmaNewStaffRequestDetail,
   fetchFmaNCMDetail,
 } from '@/services/api/workflow-api';
@@ -31,6 +34,11 @@ export interface TaskTypeConfig {
 }
 
 export const taskRegistry: Record<string, TaskTypeConfig> = {
+  PO: {
+    Form: PurchaseOrderForm,
+    Actions: PurchaseOrderActions,
+    fetchDetail: fetchPurchaseOrderDetail,
+  },
   PR: {
     Form: PurchaseRequisitionForm,
     Actions: PurchaseRequisitionActions,

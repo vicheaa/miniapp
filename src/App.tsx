@@ -213,13 +213,13 @@ export default function App() {
             </PageTransition>
           </div>
 
-          {isMock && superApp && (
+          {/* {isMock && superApp && (
             <DevPanel
               superApp={superApp}
               authToken={authToken}
               onSaveToken={handleSaveToken}
             />
-          )}
+          )} */}
         </div>
       </HashRouter>
     </QueryClientProvider>

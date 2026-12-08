@@ -114,6 +114,9 @@
         "no_more_tasks": "គ្មានភារកិច្ចទៀតទេ",
         "detail": "ព័ត៌មានលម្អិត",
         "view_diagram": "មើលដ្យាក្រាម",
+        "view_pdf": "មើល PDF",
+        "task_options": "ជម្រើសភារកិច្ច",
+        "task_view_options": "បើកដ្យាក្រាមលំហូរការងារ ឬ PDF។",
         "approvers": "អ្នកអនុម័ត",
         "claim": "ទទួលយក",
         "unclaim": "បោះបង់",
@@ -131,6 +134,7 @@
         "current_state": "ស្ថានភាពបច្ចុប្បន្ន",
         "assigned_to": "ចាត់តាំងជូន",
         "task_started_date": "កាលបរិច្ឆេទចាប់ផ្តើម",
+        "task_ended_date": "កាលបរិច្ឆេទបញ្ចប់",
         "data_form": "ទម្រង់ទិន្នន័យ",
         "activities": "សកម្មភាព",
         "attachments": "ឯកសារភ្ជាប់",
@@ -143,6 +147,9 @@
         "budget_code_required": "តម្រូវឱ្យមានកូដថវិកា",
         "created_date": "កាលបរិច្ឆេទបង្កើត",
         "items_list": "បញ្ជីទំនិញ",
+        "po": {
+            "title": "បញ្ជាទិញ"
+        },
         "quantity_uom": "បរិមាណ / ខ្នាត",
         "unit_price": "តម្លៃឯកតា",
         "budget_code": "កូដថវិកា",

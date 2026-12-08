@@ -1,6 +1,7 @@
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMiniAppStore } from '@/store/miniAppStore';
 import { useWorkflowStore } from '@/store/workflowStore';
+import type { TaskAction } from '@/types/workflow';
 
 interface DefaultActionsProps {
   selectedTask: any;
@@ -9,12 +10,14 @@ interface DefaultActionsProps {
   isClaiming: boolean;
   handleClaimToggle: () => Promise<void>;
   onActionSuccess: () => void;
+  onTaskAction?: (action: TaskAction) => boolean;
 }
 
 export default function DefaultActions({
   selectedTask,
   isClaiming,
   handleClaimToggle,
+  onTaskAction,
 }: DefaultActionsProps) {
   const { t } = useTranslation();
   const superApp = useMiniAppStore((s) => s.superApp);
@@ -44,12 +47,14 @@ export default function DefaultActions({
         </button>
 
         {selectedTask.claimed &&
-          actions.map((act: { name: string; value: string }, idx: number) => {
+          actions.map((act: TaskAction, idx: number) => {
             const isReject = act.name.toLowerCase() === 'reject';
             return (
               <button
                 key={idx}
-                onClick={() => handleAction(act.name)}
+                onClick={() => {
+                  if (!onTaskAction?.(act)) handleAction(act.name);
+                }}
                 className={
                   isReject
                     ? 'flex-1 py-2.5 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate'

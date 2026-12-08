@@ -5,6 +5,7 @@ import type {
   BasicContactInfo,
   FileMetadata,
   ProcessFlowDetail,
+  PurchaseOrderDetail,
   FnsRequestDetail,
   NCMRequestDetail,
   BudgetCode
@@ -116,12 +117,38 @@ export async function fetchTaskInstanceData(taskId: string): Promise<TaskInstanc
  * Fetch process flow details (API 3).
  */
 export async function fetchProcessFlowDetail(processInstanceId: string): Promise<ProcessFlowDetail> {
-  const url = `/services/pro/api/name/fetch-po-request-by-instance-id/find`;
+  const url = `/services/pro/api/name/detail-by-process-flow/find`;
   const res = await fetchWorkflow(url, {
     method: 'POST',
     body: JSON.stringify({ id: processInstanceId }),
   });
-  if (!res.ok) throw new Error(`Failed to fetch process flow details: ${res.statusText}`);
+  if (res.status === 403) {
+    const denial: unknown = await res.json().catch(() => null);
+    const details = denial && typeof denial === 'object' ? denial as Record<string, unknown> : {};
+    const isDiagnosticCode = (value: unknown): value is string =>
+      typeof value === 'string' && /^[a-z\d][a-z\d_.:-]{0,79}$/i.test(value);
+    const code = [details.errorCode, details.code, details.error].find(isDiagnosticCode);
+    const requestId = [
+      res.headers.get('x-request-id'),
+      res.headers.get('x-correlation-id'),
+      details.requestId,
+      details.correlationId,
+    ].find(isDiagnosticCode);
+    const reason = code ? ` Error code ${code}.` : '';
+    const reference = requestId ? ` Request ID ${requestId}.` : '';
+    throw new Error(`The server denied access to this form (HTTP 403).${reason}${reference}`);
+  }
+  if (!res.ok) throw new Error(`Failed to fetch process flow details: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`);
+  return res.json();
+}
+
+/** Fetch purchase order details by process instance ID. */
+export async function fetchPurchaseOrderDetail(processInstanceId: string): Promise<PurchaseOrderDetail> {
+  const res = await fetchWorkflow('/services/pro/api/name/fetch-po-request-by-instance-id/find', {
+    method: 'POST',
+    body: JSON.stringify({ id: processInstanceId }),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch purchase order details: ${res.status} ${res.statusText}`);
   return res.json();
 }
 
@@ -263,11 +290,7 @@ export async function completeTask(body: {
   action: string;
   payloadType: string;
   taskId: string;
-  payloadData: {
-    id: number;
-    items: any[];
-    services: any[];
-  };
+  payloadData: Record<string, unknown>;
   comment: string;
   uploadedFiles: string[];
   fetchCurrentTask?: boolean;
@@ -278,6 +301,7 @@ export async function completeTask(body: {
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Failed to complete task: ${res.status} ${res.statusText}`);
+  if (res.status === 204) return;
   return res.json();
 }
 
