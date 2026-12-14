@@ -1,12 +1,10 @@
+import { TaskActionButtons } from '../TaskActionButtons';
 import { useState } from 'react';
 import { ChevronDown, X, Upload, Trash2, Loader2, Check } from 'lucide-react';
 import { formatCurrency, formatDateTimeCompact } from '@/utils/format';
 import { ProcessFlowDetail } from '@/types/workflow-detail';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-} from '@/components/ui/drawer';
+import { ActionDrawer, ActionDrawerContent } from '@/components/ui/action-drawer';
+import { DrawerTitle } from '@/components/ui/drawer';
 import { usePurchaseRequisition } from './usePurchaseRequisition';
 import { useWorkflowStore } from '@/store/workflowStore';
 
@@ -51,7 +49,6 @@ export default function PurchaseRequisitionActions({
     setReviewComment,
     reviewFiles,
     isSubmittingReview,
-    visualViewportHeight,
     handleFileChange,
     handleRemoveFile,
     handleCloseReview,
@@ -93,41 +90,39 @@ export default function PurchaseRequisitionActions({
 
         {!myRequest && (
           <div className="flex gap-2">
-            <button
-              disabled={isClaiming}
-              onClick={handleClaimToggle}
-              className="flex-1 py-2 px-2 rounded-md border border-gray-400 text-gray-700 text-[12px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
-            >
-              {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
-            </button>
-
-            {selectedTask.claimed &&
-              actions.map((act: { name: string; value: string }, idx: number) => {
-                const isReject = act.name.toLowerCase() === 'reject';
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => handleAction(act.name)}
-                    className={
-                      isReject
-                        ? 'flex-1 py-2 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate'
-                        : 'flex-1 py-2 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-medium cursor-pointer text-center truncate'
-                    }
-                  >
-                    {act.name}
-                  </button>
-                );
-              })}
+            <TaskActionButtons
+              actions={actions}
+              claimed={selectedTask.claimed}
+              claimButton={
+                <button
+                  disabled={isClaiming}
+                  onClick={handleClaimToggle}
+                  className="flex-1 py-2 px-2 rounded-md border border-gray-400 text-gray-700 text-[12px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
+                >
+                  {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
+                </button>
+              }
+              renderAction={(act, isReject, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleAction(act.name)}
+                  className={
+                    isReject
+                      ? 'flex-1 py-2 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate'
+                      : 'flex-1 py-2 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-medium cursor-pointer text-center truncate'
+                  }
+                >
+                  {act.name}
+                </button>
+              )}
+            />
           </div>
         )}
       </div>
 
       {/* Approval Modal */}
-      <Drawer open={isApprovalOpen} onOpenChange={setApprovalOpen}>
-        <DrawerContent
-          className="max-w-[480px] mx-auto bg-white rounded-t-[20px] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
-          style={visualViewportHeight ? { maxHeight: `${visualViewportHeight * 0.92}px` } : undefined}
-        >
+      <ActionDrawer open={isApprovalOpen} onOpenChange={setApprovalOpen}>
+        <ActionDrawerContent className="rounded-t-[20px] shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
             <DrawerTitle className="text-[16px] font-semibold">
@@ -142,7 +137,7 @@ export default function PurchaseRequisitionActions({
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div data-action-drawer-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
             {/* Activities Collapsible Card */}
             <div className="border border-gray-100 rounded-lg bg-white overflow-hidden">
               {/* Header Toggle */}
@@ -214,14 +209,15 @@ export default function PurchaseRequisitionActions({
 
             {/* Comment input box */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
+              <label htmlFor="pr-approval-comment" className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
                 <span className="text-red-500">*</span> Comment
               </label>
               <textarea
+                id="pr-approval-comment"
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 placeholder="Please provide a clear justification for your decision. Include assessment of business need, impact, priority, and conditions for approval."
-                className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-[13px] leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-base leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
 
@@ -306,15 +302,12 @@ export default function PurchaseRequisitionActions({
               )}
             </button>
           </div>
-        </DrawerContent>
-      </Drawer>
+        </ActionDrawerContent>
+      </ActionDrawer>
 
       {/* Budget Review Modal */}
-      <Drawer open={isBudgetReviewOpen} onOpenChange={setBudgetReviewOpen}>
-        <DrawerContent
-          className="max-w-[480px] mx-auto bg-white rounded-t-[20px] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
-          style={visualViewportHeight ? { maxHeight: `${visualViewportHeight * 0.92}px` } : undefined}
-        >
+      <ActionDrawer open={isBudgetReviewOpen} onOpenChange={setBudgetReviewOpen}>
+        <ActionDrawerContent className="rounded-t-[20px] shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
             <DrawerTitle className="text-[16px] font-semibold text-gray-800">
@@ -329,7 +322,7 @@ export default function PurchaseRequisitionActions({
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div data-action-drawer-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
             {loadingBudgetCodes ? (
               <div className="flex flex-col items-center justify-center py-12 gap-2 text-gray-400">
                 <Loader2 className="animate-spin h-6 w-6 text-gray-500" />
@@ -415,14 +408,15 @@ export default function PurchaseRequisitionActions({
 
                 {/* Comment Section */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-medium text-gray-800">
+                  <label htmlFor="pr-budget-comment" className="text-[13px] font-medium text-gray-800">
                     Comment
                   </label>
                   <textarea
+                    id="pr-budget-comment"
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
                     placeholder="Please provide a clear justification for your decision. Include assessment of business need, impact, priority, and conditions for approval."
-                    className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-[13px] leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-base leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
 
@@ -512,21 +506,18 @@ export default function PurchaseRequisitionActions({
               )}
             </button>
           </div>
-        </DrawerContent>
-      </Drawer>
+        </ActionDrawerContent>
+      </ActionDrawer>
 
       {/* Comment Modal */}
-      <Drawer
+      <ActionDrawer
         open={isCommentOpen}
         onOpenChange={(open) => {
           setCommentOpen(open);
           if (!open) setIsAssigneePickerOpen(false);
         }}
       >
-        <DrawerContent
-          className="max-w-[480px] mx-auto bg-white rounded-t-[20px] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
-          style={visualViewportHeight ? { maxHeight: `${visualViewportHeight * 0.92}px` } : undefined}
-        >
+        <ActionDrawerContent className="rounded-t-[20px] shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
             <DrawerTitle className="text-[16px] font-semibold text-gray-800">
@@ -544,7 +535,7 @@ export default function PurchaseRequisitionActions({
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div data-action-drawer-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
             {/* Assign To Custom Dropdown */}
             {(() => {
               const selectedUser = availableUsers.find((u) => u.id === assignToUser);
@@ -632,14 +623,15 @@ export default function PurchaseRequisitionActions({
 
             {/* Remarks textarea */}
             <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
+              <label htmlFor="pr-action-remarks" className="text-[13px] font-medium text-gray-800 flex items-center gap-0.5">
                 <span className="text-red-500">*</span> Remarks
               </label>
               <textarea
+                id="pr-action-remarks"
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
                 placeholder="Please enter"
-                className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-[13px] leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-base leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
 
@@ -724,8 +716,8 @@ export default function PurchaseRequisitionActions({
               )}
             </button>
           </div>
-        </DrawerContent>
-      </Drawer>
+        </ActionDrawerContent>
+      </ActionDrawer>
     </>
   );
 }

@@ -25,7 +25,7 @@ export interface SuperAppBridge {
   showDialog(opts: { title?: string; message?: string }): Promise<{ confirmed: boolean }>;
 
   /** Display a short toast notification. */
-  showToast(message: string, duration?: number): void;
+  showToast(message: string, duration?: number, type?: 'success' | 'error'): void;
 
   /** Request the SuperApp to close this mini-app. */
   close(): void;

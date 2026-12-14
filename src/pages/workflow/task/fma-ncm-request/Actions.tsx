@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { TaskActionButtons } from '../TaskActionButtons';
+import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Loader2, Trash2, Upload, X } from 'lucide-react';
-import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import { ActionDrawer, ActionDrawerContent } from '@/components/ui/action-drawer';
+import { DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useWorkflowStore } from '@/store/workflowStore';
 import { useMiniAppStore } from '@/store/miniAppStore';
@@ -37,22 +39,8 @@ export default function FmaNCMRequestActions({
   const [comment, setComment] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [submitError, setSubmitError] = useState('');
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
-
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport || !currentAction) return;
-    const updateHeight = () => setViewportHeight(viewport.height);
-    updateHeight();
-    viewport.addEventListener('resize', updateHeight);
-    viewport.addEventListener('scroll', updateHeight);
-    return () => {
-      viewport.removeEventListener('resize', updateHeight);
-      viewport.removeEventListener('scroll', updateHeight);
-    };
-  }, [currentAction]);
 
   const resetForm = () => {
     setComment('');
@@ -94,7 +82,9 @@ export default function FmaNCMRequestActions({
         fetchCurrentTask: false,
       });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Failed to submit NCM action. Please try again.');
+      const message = error instanceof Error ? error.message : 'Failed to submit NCM action. Please try again.';
+      setSubmitError(message);
+      superApp?.showToast(message, 3000, 'error');
       return;
     } finally {
       submittingRef.current = false;
@@ -102,7 +92,7 @@ export default function FmaNCMRequestActions({
     }
 
     closeAction();
-    superApp?.showToast(`${currentAction.name} submitted successfully`);
+    superApp?.showToast(`${currentAction.name} submitted successfully`, 3000, 'success');
     onActionSuccess();
     void queryClient.invalidateQueries({ queryKey: ['workflowTasks'] });
     navigate('/');
@@ -114,35 +104,38 @@ export default function FmaNCMRequestActions({
     <>
       <div className="shrink-0 bg-white p-3 flex flex-col gap-3 z-50 shadow-md">
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={isClaiming}
-            onClick={handleClaimToggle}
-            className="flex-1 py-2.5 px-2 rounded-md border border-gray-200 text-gray-700 text-[12px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
-          >
-            {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
-          </button>
-          {selectedTask.claimed && selectedTask.actions.map((action) => (
-            <button
-              key={action.value || action.name}
-              type="button"
-              disabled={isClaiming}
-              onClick={() => openAction(action)}
-              className={action.name.toLowerCase() === 'reject'
-                ? 'flex-1 py-2.5 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate disabled:opacity-50'
-                : 'flex-1 py-2.5 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-medium cursor-pointer text-center truncate disabled:opacity-50'}
-            >
-              {action.name}
-            </button>
-          ))}
+          <TaskActionButtons
+            actions={selectedTask.actions ?? []}
+            claimed={selectedTask.claimed}
+            claimButton={
+              <button
+                type="button"
+                disabled={isClaiming}
+                onClick={handleClaimToggle}
+                className="flex-1 py-2.5 px-2 rounded-md border border-gray-200 text-gray-700 text-[12px] font-medium cursor-pointer text-center disabled:opacity-50 disabled:cursor-not-allowed truncate"
+              >
+                {selectedTask.claimed ? t('workflow.unclaim') : t('workflow.claim')}
+              </button>
+            }
+            renderAction={(action, isReject) => (
+              <button
+                key={action.value || action.name}
+                type="button"
+                disabled={isClaiming}
+                onClick={() => openAction(action)}
+                className={isReject
+                  ? 'flex-1 py-2.5 px-2 rounded-md border border-red-500 bg-white text-red-500 text-[12px] font-medium cursor-pointer text-center truncate disabled:opacity-50'
+                  : 'flex-1 py-2.5 px-2 rounded-md bg-[#063E89] text-white text-[12px] font-medium cursor-pointer text-center truncate disabled:opacity-50'}
+              >
+                {action.name}
+              </button>
+            )}
+          />
         </div>
       </div>
 
-      <Drawer open={!!currentAction} dismissible={!isSubmitting} onOpenChange={(open) => { if (!open) closeAction(); }}>
-        <DrawerContent
-          className="max-w-[480px] mx-auto bg-white rounded-t-[20px] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
-          style={viewportHeight ? { maxHeight: `${viewportHeight * 0.92}px` } : undefined}
-        >
+      <ActionDrawer open={!!currentAction} dismissible={!isSubmitting} onOpenChange={(open) => { if (!open) closeAction(); }}>
+        <ActionDrawerContent className="rounded-t-[20px] shadow-2xl">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 shrink-0">
             <DrawerTitle className="text-[16px] font-semibold">
               {selectedTask.taskName || currentAction?.name || 'Approval'}
@@ -162,7 +155,7 @@ export default function FmaNCMRequestActions({
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <div data-action-drawer-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
               <div className="border border-gray-100 rounded-lg bg-white overflow-hidden">
                 <button
                   type="button"
@@ -215,7 +208,7 @@ export default function FmaNCMRequestActions({
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
                   placeholder="Please provide a clear justification for your decision. Include assessment of business need, impact, priority, and conditions for approval."
-                  className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-[13px] leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full min-h-[100px] border border-gray-200 rounded-lg p-3 text-base leading-relaxed text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
 
@@ -274,8 +267,8 @@ export default function FmaNCMRequestActions({
               </button>
             </div>
           </form>
-        </DrawerContent>
-      </Drawer>
+        </ActionDrawerContent>
+      </ActionDrawer>
     </>
   );
 }

@@ -6,7 +6,8 @@ import { reportPdf } from './pdf-fixture';
 // exercise fallbacks; the UA strings do not turn them into old OS versions.
 async function prepare(page: Page, options: {
   delay?: number; token?: string; noBridge?: boolean; blockedStorage?: boolean;
-  oldBridge?: boolean; pendingSettings?: boolean; pendingToken?: boolean; missingWorker?: boolean;
+  oldBridge?: boolean; pendingSettings?: boolean; pendingToken?: boolean;
+  tokenDelay?: number; missingWorker?: boolean;
 } = {}) {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -32,7 +33,9 @@ async function prepare(page: Page, options: {
     if (opts.noBridge) return;
     const install = () => {
       const native: Record<string, unknown> = {
-        getAuthToken: () => opts.pendingToken ? new Promise(() => {}) : Promise.resolve(opts.token ?? 'compatibility-test-token'),
+        getAuthToken: () => new Promise((resolve) => {
+          if (!opts.pendingToken) setTimeout(() => resolve(opts.token ?? 'compatibility-test-token'), opts.tokenDelay ?? 0);
+        }),
         showToast() {}, close() {},
       };
       if (!opts.oldBridge) Object.assign(native, {
@@ -136,9 +139,21 @@ test('a native sign-in call that never replies shows recovery', async ({ page })
   await page.clock.install();
   await page.goto('/');
   await expect(page.locator('.bootstrap-skeleton')).toBeVisible();
-  await page.clock.fastForward(11000);
+  await page.clock.fastForward(121000);
   await expect(page.getByText('Sign-in timed out.', { exact: false })).toBeVisible();
   await expect(page.locator('.bootstrap-skeleton')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('allows the Super App to finish renewing a token during sign-in', async ({ page }) => {
+  const errors = await prepare(page, { tokenDelay: 12_000 });
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.locator('.bootstrap-skeleton')).toBeVisible();
+  await page.clock.fastForward(11_000);
+  await expect(page.locator('.bootstrap-skeleton')).toBeVisible();
+  await page.clock.fastForward(2_000);
+  await expect(page.locator('main')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

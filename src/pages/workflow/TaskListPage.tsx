@@ -132,11 +132,11 @@ export default function TaskListPage() {
       } else {
         await claimTask(task.taskId);
       }
-      superApp?.showToast(`Task ${actionLabel.toLowerCase()}ed successfully`);
+      superApp?.showToast(`Task ${actionLabel.toLowerCase()}ed successfully`, 3000, 'success');
       refetch();
     } catch (err: any) {
       console.error(`Failed to ${actionLabel.toLowerCase()} task:`, err);
-      superApp?.showToast(`Failed to ${actionLabel.toLowerCase()} task: ${err.message || err}`);
+      superApp?.showToast(`Failed to ${actionLabel.toLowerCase()} task: ${err.message || err}`, 3000, 'error');
     } finally {
       setIsClaiming(false);
       closeMenu();

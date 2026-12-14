@@ -2,6 +2,7 @@ import {
   fetchBudgetCodesByDept,
   fetchProcessFlowDetail,
   uploadFiles,
+  savePurchaseOrderReview,
   completeTask,
   fetchAvailableUsers,
 } from '@/services/api/workflow-api';
@@ -11,6 +12,7 @@ export const workflowRepository: IWorkflowRepository = {
   fetchBudgetCodes: fetchBudgetCodesByDept,
   fetchProcessFlowDetail,
   uploadFiles,
+  savePurchaseOrderReview,
   completeTask,
   fetchAvailableUsers,
 };

@@ -1,6 +1,7 @@
 import { withTimeout } from '../../lib/with-timeout';
 import { useMiniAppStore } from '../../store/miniAppStore';
 import type { SuperAppBridge } from '../../types/bridge';
+import { AUTH_TOKEN_TIMEOUT_MS } from '../bridge/bridge-factory';
 
 export class WorkflowAuthError extends Error {
   constructor() {
@@ -14,19 +15,35 @@ type WorkflowRequest = Omit<RequestInit, 'body'> & { body?: string | FormData };
 let pendingRefresh: {
   bridge: SuperAppBridge;
   token: string;
-  promise: Promise<void>;
+  promise: Promise<string>;
 } | undefined;
 
-function expiresSoon(token: string): boolean {
-  const parts = token.split('.');
-  if (parts.length !== 3) return false;
-
+async function requestAccessToken(
+  bridge: SuperAppBridge,
+  previousToken: string,
+  getToken: () => Promise<string>,
+): Promise<string> {
+  let token: string | undefined;
   try {
-    const { exp } = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return typeof exp === 'number' && exp <= Date.now() / 1000 + 30;
+    token = await withTimeout(getToken, AUTH_TOKEN_TIMEOUT_MS, 'Authentication');
   } catch {
-    return false;
+    // The native bridge may have separately published a replacement token.
   }
+
+  const latest = useMiniAppStore.getState();
+  if (latest.superApp !== bridge || !latest.authToken) throw new WorkflowAuthError();
+  if (latest.authToken !== previousToken) return latest.authToken;
+  if (typeof token !== 'string' || !token.trim()) throw new WorkflowAuthError();
+  if (token !== previousToken) latest.setAuthToken(token);
+  return token;
+}
+
+function readAccessToken(bridge: SuperAppBridge, token: string): Promise<string> {
+  if (pendingRefresh?.bridge === bridge && pendingRefresh.token === token) {
+    return pendingRefresh.promise;
+  }
+  // Native code checks expiry, including when refreshAuthToken is unavailable.
+  return requestAccessToken(bridge, token, () => bridge.getAuthToken());
 }
 
 async function renewAccessToken(bridge: SuperAppBridge, previousToken: string): Promise<string> {
@@ -37,18 +54,15 @@ async function renewAccessToken(bridge: SuperAppBridge, previousToken: string): 
   if (current.authToken !== previousToken) return current.authToken;
 
   if (pendingRefresh?.bridge !== bridge || pendingRefresh.token !== previousToken) {
-    const promise = withTimeout(
+    const promise = requestAccessToken(
+      bridge,
+      previousToken,
       () => typeof bridge.refreshAuthToken === 'function'
         ? bridge.refreshAuthToken(previousToken)
         : bridge.getAuthToken(),
-      120_000,
-      'Authentication refresh',
     ).then((token) => {
-      if (typeof token !== 'string' || !token.trim() || token === previousToken) return;
-      const latest = useMiniAppStore.getState();
-      if (latest.superApp === bridge && latest.authToken === previousToken) {
-        latest.setAuthToken(token);
-      }
+      if (token === previousToken) throw new WorkflowAuthError();
+      return token;
     }).finally(() => {
       if (pendingRefresh?.promise === promise) pendingRefresh = undefined;
     });
@@ -56,17 +70,7 @@ async function renewAccessToken(bridge: SuperAppBridge, previousToken: string): 
     pendingRefresh = { bridge, token: previousToken, promise };
   }
 
-  try {
-    await pendingRefresh.promise;
-  } catch {
-    // The native bridge may have separately published a replacement token.
-  }
-
-  const latest = useMiniAppStore.getState();
-  if (latest.superApp !== bridge || !latest.authToken || latest.authToken === previousToken) {
-    throw new WorkflowAuthError();
-  }
-  return latest.authToken;
+  return pendingRefresh.promise;
 }
 
 export async function fetchWorkflow(path: `/services/${string}`, options: WorkflowRequest): Promise<Response> {
@@ -83,14 +87,10 @@ export async function fetchWorkflow(path: `/services/${string}`, options: Workfl
   if (!superApp || !authToken) throw new WorkflowAuthError();
   if (options.signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError');
 
-  const refreshBeforeSending =
-    (pendingRefresh?.bridge === superApp && pendingRefresh.token === authToken)
-    || (typeof superApp.refreshAuthToken === 'function' && expiresSoon(authToken));
-  const token = refreshBeforeSending ? await renewAccessToken(superApp, authToken) : authToken;
+  const token = await readAccessToken(superApp, authToken);
   const response = await send(token);
   if (response.status !== 401) return response;
   if (options.signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError');
-  if (refreshBeforeSending) throw new WorkflowAuthError();
 
   const renewedToken = await renewAccessToken(superApp, token);
   const retry = await send(renewedToken);

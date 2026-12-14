@@ -1,6 +1,8 @@
 import type { SuperAppBridge } from '../../types/bridge';
 import { createMockBridge } from './mock-bridge';
 
+export const AUTH_TOKEN_TIMEOUT_MS = 120_000;
+
 export interface BridgeResult {
   bridge: SuperAppBridge;
   isMock: boolean;

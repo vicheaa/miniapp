@@ -53,7 +53,7 @@ export default function PurchaseRequisitionForm({ detail: processDetail }: Purch
 
         {/* Reason block */}
         {processDetail.reason && (
-          <div className="">
+          <div className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             <span className="text-gray-400">Reason: </span>
             <span className="font-medium">{processDetail.reason}</span>
           </div>
@@ -71,11 +71,11 @@ export default function PurchaseRequisitionForm({ detail: processDetail }: Purch
                 <span className="text-[13px] font-semibold text-gray-800 block truncate">
                   {item.itemName}
                 </span>
-                <span className="text-[10px] text-gray-400 font-medium block mt-0.5">
+                <span className="text-[10px] text-gray-400 font-medium block mt-0.5 break-words [overflow-wrap:anywhere]">
                   {item.itemCode}
                 </span>
               </div>
-              <div className="text-right shrink-0">
+              <div className="min-w-0 max-w-[50%] shrink-0 text-right break-words [overflow-wrap:anywhere]">
                 <span className="text-[13px] font-semibold text-gray-900 block">
                   ${formatCurrency(item.amount)}
                 </span>
@@ -85,7 +85,7 @@ export default function PurchaseRequisitionForm({ detail: processDetail }: Purch
               </div>
             </div>
             {item.description && (
-              <div className="text-[12px]">
+              <div className="whitespace-pre-wrap text-[12px] break-words [overflow-wrap:anywhere]">
                 <span className="font-medium text-gray-400">Description: </span>
                 <span className="font-normal">{item.description}</span>
               </div>
@@ -97,11 +97,11 @@ export default function PurchaseRequisitionForm({ detail: processDetail }: Purch
                 {item.budgetCode && (
                   <div className="flex items-center gap-1.5">
                     <span className="font-medium text-gray-400">Budget:</span>
-                    <span className="font-medium text-gray-700 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">{item.budgetCode}</span>
+                    <span className="min-w-0 rounded border border-gray-100 bg-gray-50 px-1.5 py-0.5 font-medium text-gray-700 break-words [overflow-wrap:anywhere]">{item.budgetCode}</span>
                   </div>
                 )}
                 {item.remarks && (
-                  <div className="text-gray-500">
+                  <div className="whitespace-pre-wrap text-gray-500 break-words [overflow-wrap:anywhere]">
                     <span className="font-medium text-gray-400">Remarks: </span>
                     {item.remarks}
                   </div>

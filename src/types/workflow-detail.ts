@@ -152,6 +152,7 @@ export interface ProcessFlowDetail {
 
 export interface PurchaseOrderQuote {
   quotationNo: string;
+  vendorId?: number | null;
   vendorName: string;
   priceOffer: number;
   price: number;
@@ -179,6 +180,7 @@ export interface PurchaseOrderRelatedDocument {
   id: number;
   type: string;
   code: string;
+  instanceId?: string | null;
   description: string | null;
   requester: string | null;
   date: string | null;
@@ -272,6 +274,16 @@ export interface PurchaseOrderDetail {
   voidReason: string | null;
   errorMessage: string | null;
   items: PurchaseOrderItem[] | null;
+}
+
+export interface PurchaseOrderReviewPayload {
+  processInstId: string;
+  taskId: string;
+  actionName: 'Approved' | 'Consented';
+  comment: string;
+  lines: { id: number; qty: number }[];
+  removedLineIds: number[];
+  fileIds: string[];
 }
 
 export interface BudgetCode {

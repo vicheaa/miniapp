@@ -6,6 +6,7 @@ import type {
   FileMetadata,
   ProcessFlowDetail,
   PurchaseOrderDetail,
+  PurchaseOrderReviewPayload,
   FnsRequestDetail,
   NCMRequestDetail,
   BudgetCode
@@ -284,6 +285,14 @@ export async function saveBudgetReview(body: {
   });
   if (!res.ok) throw new Error(`Failed to save budget review: ${res.status} ${res.statusText}`);
   return res.json();
+}
+
+export async function savePurchaseOrderReview(body: PurchaseOrderReviewPayload): Promise<void> {
+  const res = await fetchWorkflow('/services/pro/api/name/save-po-review/exec', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Failed to save purchase order review (HTTP ${res.status}).`);
 }
 
 export async function completeTask(body: {

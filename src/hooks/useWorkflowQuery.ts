@@ -79,7 +79,7 @@ export function useWorkflowTasksInfiniteQuery() {
         );
       } catch (err: any) {
         if (superApp) {
-          superApp.showToast(err.message);
+          superApp.showToast(err.message, 3000, 'error');
         }
         throw err;
       }

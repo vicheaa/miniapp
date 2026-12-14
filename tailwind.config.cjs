@@ -1,7 +1,7 @@
 const plugin = require('tailwindcss/plugin');
 const animate = require('tailwindcss-animate');
 
-const appFonts = ['Kantumruy Pro', 'Inter', 'sans-serif'];
+const appFonts = ['var(--app-font-family)'];
 
 const variableColor = (name) => ({ opacityValue }) => opacityValue === undefined
   ? `var(--${name})`

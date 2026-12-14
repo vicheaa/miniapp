@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useLayoutEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import { useSuperApp } from './hooks/useSuperApp';
@@ -12,6 +12,7 @@ import { AppBootstrapSkeleton } from './components/ui/SkeletonLoader';
 import ErrorState from './components/ui/ErrorState';
 import { safeStorage } from './lib/safe-storage';
 import { withTimeout } from './lib/with-timeout';
+import { AUTH_TOKEN_TIMEOUT_MS } from './services/bridge/bridge-factory';
 
 const signInError = 'The Super App could not sign you in. Please close the miniapp and open it again.';
 
@@ -63,7 +64,7 @@ export default function App() {
           // 1. Fetch token if not present
           const token = useMiniAppStore.getState().authToken;
           if (!token) {
-            const t = await withTimeout(() => superApp.getAuthToken(), 10_000, 'Sign-in');
+            const t = await withTimeout(() => superApp.getAuthToken(), AUTH_TOKEN_TIMEOUT_MS, 'Sign-in');
             if (cancelled) return;
             if (!receivedTokenUpdate) {
               if (typeof t !== 'string' || !t.trim()) throw new Error(signInError);
@@ -178,6 +179,10 @@ export default function App() {
   }, [setAuthTokenInStore]);
 
   const language = useMiniAppStore((s) => s.language);
+
+  useLayoutEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const handleToggleLanguage = useCallback(() => {
     const nextLang = language === 'en' ? 'km' : 'en';

@@ -30,7 +30,6 @@ export function usePurchaseRequisition({
 
   const [isActivitiesExpanded, setIsActivitiesExpanded] = useState(false);
   const [currentAction, setCurrentAction] = useState('Completed');
-  const [visualViewportHeight, setVisualViewportHeight] = useState<number | null>(null);
 
   // Comment action state
   const [isCommentOpen, setCommentOpen] = useState(false);
@@ -72,56 +71,6 @@ export function usePurchaseRequisition({
       }
     };
   }, [isApprovalOpen, isBudgetReviewOpen, isCommentOpen, superApp]);
-
-  // Reset window scroll when drawers are open to prevent keyboard from panning/scrolling the layout viewport
-  useEffect(() => {
-    const isAnyDrawerOpen = isApprovalOpen || isBudgetReviewOpen || isCommentOpen;
-    if (!isAnyDrawerOpen) return;
-
-    const handleScroll = () => {
-      if (window.scrollY !== 0 || window.scrollX !== 0) {
-        window.scrollTo(0, 0);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    window.scrollTo(0, 0);
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, [isApprovalOpen, isBudgetReviewOpen, isCommentOpen]);
-
-  // Visual viewport height adjustments and input focus handling
-  useEffect(() => {
-    if (!window.visualViewport) return;
-    const vv = window.visualViewport;
-    const handleResize = () => {
-      setVisualViewportHeight(vv ? vv.height : null);
-    };
-    vv.addEventListener('resize', handleResize);
-    vv.addEventListener('scroll', handleResize);
-    handleResize();
-
-    const handleFocusIn = (e: FocusEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target &&
-        (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT')
-      ) {
-        setTimeout(() => {
-          target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }, 150);
-      }
-    };
-    window.addEventListener('focusin', handleFocusIn);
-
-    return () => {
-      vv.removeEventListener('resize', handleResize);
-      vv.removeEventListener('scroll', handleResize);
-      window.removeEventListener('focusin', handleFocusIn);
-    };
-  }, []);
 
   // File Upload Handlers
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -224,7 +173,9 @@ export function usePurchaseRequisition({
       console.error('Failed to initialize budget review:', err);
       if (superApp) {
         superApp.showToast(
-          `Failed to initialize budget review: ${err.message || err}`
+          `Failed to initialize budget review: ${err.message || err}`,
+          3000,
+          'error',
         );
       }
       setLoadingBudgetCodes(false);
@@ -238,7 +189,7 @@ export function usePurchaseRequisition({
       const missingBudget = reviewItems.some((item) => !item.budgetCode);
       if (missingBudget) {
         if (superApp) {
-          superApp.showToast('Please select a budget code for all items.');
+          superApp.showToast('Please select a budget code for all items.', 3000, 'error');
         } else {
           alert('Please select a budget code for all items.');
         }
@@ -285,7 +236,7 @@ export function usePurchaseRequisition({
       await workflowRepository.completeTask(payload);
 
       if (superApp) {
-        superApp.showToast('Budget review submitted successfully');
+        superApp.showToast('Budget review submitted successfully', 3000, 'success');
       } else {
         alert('Budget review submitted successfully');
       }
@@ -298,7 +249,9 @@ export function usePurchaseRequisition({
       console.error('Failed to submit budget review:', err);
       if (superApp) {
         superApp.showToast(
-          `Failed to submit budget review: ${err.message || err}`
+          `Failed to submit budget review: ${err.message || err}`,
+          3000,
+          'error',
         );
       } else {
         alert(`Failed to submit budget review: ${err.message || err}`);
@@ -313,7 +266,7 @@ export function usePurchaseRequisition({
 
     if (!reviewComment.trim()) {
       if (superApp) {
-        superApp.showToast('Please provide a comment.');
+        superApp.showToast('Please provide a comment.', 3000, 'error');
       } else {
         alert('Please provide a comment.');
       }
@@ -374,7 +327,7 @@ export function usePurchaseRequisition({
       await workflowRepository.completeTask(payload);
 
       if (superApp) {
-        superApp.showToast('Approval submitted successfully');
+        superApp.showToast('Approval submitted successfully', 3000, 'success');
       } else {
         alert('Approval submitted successfully');
       }
@@ -387,7 +340,9 @@ export function usePurchaseRequisition({
       console.error('Failed to submit approval:', err);
       if (superApp) {
         superApp.showToast(
-          `Failed to submit approval: ${err.message || err}`
+          `Failed to submit approval: ${err.message || err}`,
+          3000,
+          'error',
         );
       } else {
         alert(`Failed to submit approval: ${err.message || err}`);
@@ -420,7 +375,7 @@ export function usePurchaseRequisition({
       } catch (err: any) {
         console.error('Failed to load available users:', err);
         if (superApp) {
-          superApp.showToast(`Failed to load available users: ${err.message || err}`);
+          superApp.showToast(`Failed to load available users: ${err.message || err}`, 3000, 'error');
         }
       } finally {
         setLoadingAvailableUsers(false);
@@ -438,7 +393,7 @@ export function usePurchaseRequisition({
 
     if (!assignToUser) {
       if (superApp) {
-        superApp.showToast('Please select a user to assign to.');
+        superApp.showToast('Please select a user to assign to.', 3000, 'error');
       } else {
         alert('Please select a user to assign to.');
       }
@@ -447,7 +402,7 @@ export function usePurchaseRequisition({
 
     if (!reviewComment.trim()) {
       if (superApp) {
-        superApp.showToast('Please enter remarks.');
+        superApp.showToast('Please enter remarks.', 3000, 'error');
       } else {
         alert('Please enter remarks.');
       }
@@ -477,7 +432,7 @@ export function usePurchaseRequisition({
       await workflowRepository.completeTask(payload);
 
       if (superApp) {
-        superApp.showToast('Comment submitted successfully');
+        superApp.showToast('Comment submitted successfully', 3000, 'success');
       } else {
         alert('Comment submitted successfully');
       }
@@ -492,7 +447,9 @@ export function usePurchaseRequisition({
       console.error('Failed to submit comment:', err);
       if (superApp) {
         superApp.showToast(
-          `Failed to submit comment: ${err.message || err}`
+          `Failed to submit comment: ${err.message || err}`,
+          3000,
+          'error',
         );
       } else {
         alert(`Failed to submit comment: ${err.message || err}`);
@@ -540,7 +497,6 @@ export function usePurchaseRequisition({
     setReviewComment,
     reviewFiles,
     isSubmittingReview,
-    visualViewportHeight,
     handleFileChange,
     handleRemoveFile,
     handleCloseReview,

@@ -151,7 +151,12 @@
         "created_date": "Created Date",
         "items_list": "Items List",
         "po": {
-            "title": "Purchase Order"
+            "title": "Purchase Order",
+            "line_items": "Line items",
+            "one_item": "1 item",
+            "item_count": "{count} items",
+            "after_discount": "After discount",
+            "discount_off": "{discount}% off"
         },
         "quantity_uom": "Quantity / UoM",
         "unit_price": "Unit Price",

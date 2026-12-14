@@ -2,6 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+.action-drawer textarea::placeholder {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.action-drawer[data-vaul-drawer][data-short-viewport] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.action-drawer[data-short-viewport]::after {
+  display: none;
+}
+
+.action-drawer[data-short-viewport] > form,
+.action-drawer[data-short-viewport] [data-action-drawer-scroll] {
+  flex: none;
+  overflow: visible;
+}
+
 /* ── Prevent white flash on refresh (match app background) ──────────── */
 html, body {
   background-color: #f9fafb; /* gray-50 */
@@ -153,7 +174,6 @@ html, body {
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+1780-17FF, U+19E0-19FF, U+200B-200D, U+25CC;
 }
 
 @font-face {
@@ -196,6 +216,7 @@ html, body {
     @apply border-border outline-ring/50;
   }
   html {
+    --app-font-family: 'Inter', 'Kantumruy Pro', sans-serif;
     @apply font-sans font-normal;
     font-synthesis: none;
     height: 100%;
@@ -203,6 +224,10 @@ html, body {
     overscroll-behavior: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+  html[lang="km"] {
+    --app-font-family: 'Kantumruy Pro', 'Inter', sans-serif;
+    font-synthesis: weight;
   }
   body {
     -webkit-font-smoothing: antialiased;

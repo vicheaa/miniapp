@@ -148,7 +148,12 @@
         "created_date": "កាលបរិច្ឆេទបង្កើត",
         "items_list": "បញ្ជីទំនិញ",
         "po": {
-            "title": "បញ្ជាទិញ"
+            "title": "បញ្ជាទិញ",
+            "line_items": "បញ្ជីទំនិញ",
+            "one_item": "1 មុខ",
+            "item_count": "{count} មុខ",
+            "after_discount": "ក្រោយបញ្ចុះតម្លៃ",
+            "discount_off": "បញ្ចុះតម្លៃ {discount}%"
         },
         "quantity_uom": "បរិមាណ / ខ្នាត",
         "unit_price": "តម្លៃឯកតា",

@@ -15,15 +15,14 @@ production never substitutes a mock authentication token.
 
 ## Workflow session renewal
 
-Workflow keeps its access token in memory and uses the OML Central bridge to
-renew it. The Super App stores the refresh credential. Before a workflow
-request, the miniapp renews JWTs that expire within 30 seconds. A request that
-gets HTTP 401 can retry once with a new access token. Concurrent requests share
-the renewal, and the miniapp also accepts updated tokens published by the bridge.
+Before each authenticated Workflow request, the miniapp calls `getAuthToken()`.
+The Super App checks token expiry and uses its native refresh credential when
+renewal is needed. The miniapp also accepts token updates pushed by the bridge.
 
-The injected SDK must support `refreshAuthToken(accessToken)` to initiate renewal.
-On older SDKs, the miniapp calls `getAuthToken()` after a 401 and retries if the
-Super App already has a different access token.
+After HTTP 401, the miniapp can call `refreshAuthToken(rejectedToken)` and retry
+the request once with a different access token. Concurrent requests share an
+in-progress refresh for the same rejected token. If the SDK lacks
+`refreshAuthToken`, the miniapp rereads the token through `getAuthToken()`.
 
 ## Older Android and iPhone compatibility
 

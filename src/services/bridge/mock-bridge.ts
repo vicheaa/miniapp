@@ -48,8 +48,8 @@ export function createMockBridge(token: string): SuperAppBridge {
       return { confirmed };
     },
 
-    showToast: (message: string) => {
-      console.log('[Mock SuperApp] showToast called:', message);
+    showToast: (message, duration, type) => {
+      console.log('[Mock SuperApp] showToast called:', message, duration, type);
       alert(`[Toast] ${message}`);
     },
 

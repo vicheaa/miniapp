@@ -70,7 +70,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
             : (state.statusFilter === 'OPEN' ? 'ALL' : state.statusFilter),
         })),
 
-      buKeys: ['PR', 'NCM', "PO"],
+      buKeys: ['PR', 'NCM', "PO", "PA"],
       setBuKeys: (buKeys) => set({ buKeys }),
 
       isFilterBtndisable: false,

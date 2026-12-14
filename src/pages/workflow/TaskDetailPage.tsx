@@ -111,8 +111,10 @@ export default function TaskDetailPage() {
   const { t } = useTranslation();
   const superApp = useMiniAppStore((s) => s.superApp);
   const selectedTask = useWorkflowStore((s) => s.selectedTask);
+  const myRequest = useWorkflowStore((s) => s.myRequest);
   const taskPrefix = selectedTask?.instanceInfo.businessKey?.split('-')[0]?.toUpperCase() || '';
   const isPurchaseOrder = taskPrefix === 'PO';
+  const showViewOptions = isPurchaseOrder || taskPrefix === 'PR' || taskPrefix === 'NCM';
   const taskTimeZone = isPurchaseOrder ? 'Asia/Phnom_Penh' : undefined;
   const setSelectedTask = useWorkflowStore((s) => s.setSelectedTask);
   const navigate = useNavigate();
@@ -201,7 +203,7 @@ export default function TaskDetailPage() {
         await claimTask(selectedTask.taskId);
       }
       if (superApp) {
-        superApp.showToast(`Task ${actionLabel.toLowerCase()}ed successfully`);
+        superApp.showToast(`Task ${actionLabel.toLowerCase()}ed successfully`, 3000, 'success');
       } else {
         alert(`Task ${actionLabel.toLowerCase()}ed successfully`);
       }
@@ -219,7 +221,7 @@ export default function TaskDetailPage() {
     } catch (err: any) {
       console.error(`Failed to ${actionLabel.toLowerCase()} task:`, err);
       if (superApp) {
-        superApp.showToast(`Failed to ${actionLabel.toLowerCase()} task: ${err.message || err}`);
+        superApp.showToast(`Failed to ${actionLabel.toLowerCase()} task: ${err.message || err}`, 3000, 'error');
       } else {
         alert(`Failed to ${actionLabel.toLowerCase()} task: ${err.message || err}`);
       }
@@ -350,12 +352,12 @@ export default function TaskDetailPage() {
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       if (superApp) {
-        superApp.showToast(`Downloaded ${fileName}`);
+        superApp.showToast(`Downloaded ${fileName}`, 3000, 'success');
       }
     } catch (err: any) {
       console.error('Failed to download file:', err);
       if (superApp) {
-        superApp.showToast(`Download failed: ${err.message || err}`);
+        superApp.showToast(`Download failed: ${err.message || err}`, 3000, 'error');
       } else {
         alert(`Download failed: ${err.message || err}`);
       }
@@ -520,6 +522,7 @@ export default function TaskDetailPage() {
   }
 
   const showContentLoading = !selectedTask || loading;
+  const showActions = !showContentLoading && !error && !selectedTask?.completed && !instanceData?.processInstance?.completed;
 
   return (
     <div className="font-sans max-w-[480px] mx-auto p-0 bg-gray-100 h-full overflow-hidden flex flex-col box-border relative">
@@ -529,7 +532,7 @@ export default function TaskDetailPage() {
         subtitle={isPurchaseOrder ? t('workflow.po.title') : selectedTask?.instanceInfo.processName}
         onBack={handleBack}
         backTitle="Back"
-        rightAction={isPurchaseOrder && (
+        rightAction={showViewOptions && (
           <button
             ref={viewOptionsButton}
             type="button"
@@ -699,7 +702,7 @@ export default function TaskDetailPage() {
                         </dl>
                       </div>
 
-                      {!isPurchaseOrder && <button
+                      {!showViewOptions && <button
                         type="button"
                         onClick={() => setIsDiagramOpen(true)}
                         className="mt-1 flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 transition-colors cursor-pointer border border-blue-100/80"
@@ -752,7 +755,7 @@ export default function TaskDetailPage() {
             {/* Data render */}
             {activeTab === 'data-form' && (
               <>
-                {!isPurchaseOrder && <button
+                {!showViewOptions && <button
                   type="button"
                   onClick={() => setIsReportOpen(true)}
                   className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-white hover:bg-blue-50 transition-colors cursor-pointer border border-blue-100"
@@ -902,11 +905,11 @@ export default function TaskDetailPage() {
       </div>
 
       {isPurchaseOrder && !showContentLoading && !error && activeTab === 'data-form' && detail?.totalAmount != null && (
-        <PurchaseOrderTotal amount={detail.totalAmount} />
+        <PurchaseOrderTotal amount={detail.totalAmount} compact={showActions && !myRequest} />
       )}
 
       {/* Action Bottom Bar */}
-      {!loading && !error && selectedTask && !selectedTask.completed && !instanceData?.processInstance?.completed && (() => {
+      {showActions && (() => {
         const taskConfig = taskRegistry[taskPrefix];
         const ActionsComponent = taskConfig?.Actions || DefaultActions;
         return (

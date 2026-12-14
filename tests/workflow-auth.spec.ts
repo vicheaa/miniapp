@@ -8,28 +8,38 @@ const taskListUrl = '**/services/central/api/name/task-page/list-paging/**';
 
 async function installBridge(page: Page, {
   initialToken = expiredToken,
+  readToken,
   refresh,
 }: {
   initialToken?: string;
+  readToken?: () => string;
   refresh?: (rejectedToken: string) => Promise<string>;
 }) {
+  if (readToken) await page.exposeFunction('testReadAuthToken', readToken);
   if (refresh) await page.exposeFunction('testRefreshAuthToken', refresh);
-  await page.addInitScript(({ initialToken, renewedToken, hasRefresh }) => {
+  await page.addInitScript(({ initialToken, hasReadToken, hasRefresh }) => {
     const callbacks = new Map<string, (data: { token: string }) => void>();
     const nativeWindow = window as unknown as {
       superApp: unknown;
+      testReadAuthToken: () => Promise<string>;
       testRefreshAuthToken: (token: string) => Promise<string>;
       publishTestToken: (token: string) => void;
     };
-    let reads = 0;
+    let currentToken = initialToken;
     nativeWindow.superApp = {
-      getAuthToken: async () => reads++ === 0 ? initialToken : renewedToken,
-      refreshAuthToken: hasRefresh ? (token: string) => nativeWindow.testRefreshAuthToken(token) : undefined,
+      getAuthToken: async () => hasReadToken ? nativeWindow.testReadAuthToken() : currentToken,
+      refreshAuthToken: hasRefresh ? async (token: string) => {
+        currentToken = await nativeWindow.testRefreshAuthToken(token);
+        return currentToken;
+      } : undefined,
       showToast() {},
       on(event: string, callback: (data: { token: string }) => void) { callbacks.set(event, callback); },
     };
-    nativeWindow.publishTestToken = (token) => callbacks.get('tokenRefreshed')?.({ token });
-  }, { initialToken, renewedToken, hasRefresh: !!refresh });
+    nativeWindow.publishTestToken = (token) => {
+      currentToken = token;
+      callbacks.get('tokenRefreshed')?.({ token });
+    };
+  }, { initialToken, hasReadToken: !!readToken, hasRefresh: !!refresh });
 }
 
 async function changeTaskFilter(page: Page) {
@@ -156,8 +166,9 @@ test('renews a near-expiry JWT before calling the workflow service', async ({ pa
   const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 15 })).toString('base64url');
   const initialToken = `header.${payload}.signature`;
   const refreshes: string[] = [];
+  let reads = 0;
   await installBridge(page, {
-    initialToken,
+    readToken: () => reads++ === 0 ? initialToken : renewedToken,
     refresh: async (token) => {
       refreshes.push(token);
       return renewedToken;
@@ -167,8 +178,30 @@ test('renews a near-expiry JWT before calling the workflow service', async ({ pa
 
   await page.goto('/');
   await expect(page.getByText('No pending tasks found.')).toBeVisible();
-  expect(refreshes).toEqual([initialToken]);
+  expect(refreshes).toEqual([]);
   expect(headers).toEqual([renewedAuthorization]);
+});
+
+test('uses the current native token without a bridge event and refreshes it if rejected', async ({ page }) => {
+  let currentToken = expiredToken;
+  const nextToken = 'native-rotation-without-event';
+  const refreshes: string[] = [];
+  await installBridge(page, {
+    readToken: () => currentToken,
+    refresh: async (token) => {
+      refreshes.push(token);
+      currentToken = renewedToken;
+      return currentToken;
+    },
+  });
+  const headers = await mockTaskList(page, (authorization) => authorization === `Bearer ${nextToken}`);
+
+  await page.goto('/');
+  await expect(page.getByText('No pending tasks found.')).toBeVisible();
+  currentToken = nextToken;
+  await changeTaskFilter(page);
+  await expect.poll(() => headers).toEqual([expiredAuthorization, `Bearer ${nextToken}`, renewedAuthorization]);
+  expect(refreshes).toEqual([nextToken]);
 });
 
 test('surfaces a session error if the renewed token also gets a 401', async ({ page }) => {
@@ -187,8 +220,13 @@ test('surfaces a session error if the renewed token also gets a 401', async ({ p
 });
 
 test('uses an older bridge to reread the access token after a 401', async ({ page }) => {
-  await installBridge(page, {});
-  const headers = await mockTaskList(page, (authorization) => authorization === expiredAuthorization);
+  let currentToken = expiredToken;
+  await installBridge(page, { readToken: () => currentToken });
+  const headers = await mockTaskList(page, (authorization) => {
+    if (authorization !== expiredAuthorization) return false;
+    currentToken = renewedToken;
+    return true;
+  });
 
   await page.goto('/');
   await expect(page.getByText('No pending tasks found.')).toBeVisible();

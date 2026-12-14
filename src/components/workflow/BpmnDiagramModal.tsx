@@ -50,7 +50,7 @@ export default function BpmnDiagramModal({
   procInstId,
   title,
 }: BpmnDiagramModalProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<any>(null);
 
@@ -212,7 +212,7 @@ export default function BpmnDiagramModal({
         viewerRef.current = null;
       }
     };
-  }, [open, diagramData]);
+  }, [open, diagramData, language]);
 
   // Touch & Mouse Pinch/Pan Gesture Handlers with Unlimited ViewBox Translation
   useEffect(() => {
