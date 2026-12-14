@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { reportPdf } from './pdf-fixture';
 
 const expiredToken = 'expired-test-token';
 const renewedToken = 'renewed-test-token';
@@ -118,6 +119,58 @@ test('shows a forbidden PR form request and retries with the workflow instance I
   await expect(page.getByText('PR details loaded')).toBeVisible();
   expect(requests).toEqual([{ id: 'current-pr-instance' }, { id: 'current-pr-instance' }]);
   expect(refreshes).toEqual([]);
+});
+
+test('opens PA previews from task options when form details fail to load', async ({ page }) => {
+  const businessKey = 'PA-OFL-000013';
+  const taskId = 'pa-task';
+  const processInstanceId = 'pa-instance';
+
+  await installBridge(page, {});
+  await page.route(taskListUrl, (route) => route.fulfill({
+    json: {
+      items: [{
+        taskId,
+        taskName: 'Manager Function Review',
+        claimed: true,
+        actions: [],
+        instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId },
+      }],
+      total: 1,
+    },
+  }));
+  await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
+    json: { task: { taskId }, processInstance: { procInstId: processInstanceId, state: 'IN_PROGRESS' } },
+  }));
+  await page.route('**/services/pro/api/name/detail-by-process-flow/find', (route) => route.fulfill({ status: 500 }));
+  await page.route('**/services/reports/api/export/report/export-form/type/PDF', (route) => route.fulfill({
+    contentType: 'application/pdf',
+    body: Buffer.from(reportPdf('standard')),
+  }));
+  await page.route('**/services/workflow/api/v1/workflow/name/fetchDiagram/find', (route) => route.fulfill({
+    json: { status: 'IN_PROGRESS', taskList: [] },
+  }));
+
+  await page.goto('/');
+  await page.getByText(businessKey, { exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('HTTP 500');
+
+  const taskOptions = page.getByRole('button', { name: 'Task options' });
+  const viewDiagram = page.getByRole('button', { name: 'View Diagram' });
+  const viewPdf = page.getByRole('button', { name: 'View PDF' });
+  await expect(viewDiagram).toHaveCount(0);
+  await expect(viewPdf).toHaveCount(0);
+
+  await taskOptions.click();
+  await expect(viewDiagram).toBeVisible();
+  await viewPdf.click();
+  await expect(page.getByRole('heading', { name: `${businessKey}.pdf` })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close PDF preview' }).click();
+
+  await taskOptions.click();
+  await viewDiagram.click();
+  await expect(page.getByRole('heading', { name: 'View Diagram' })).toBeVisible();
 });
 
 test('shares a native refresh and replays a rejected workflow request with its original body', async ({ page }) => {

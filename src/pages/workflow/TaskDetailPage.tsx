@@ -114,7 +114,6 @@ export default function TaskDetailPage() {
   const myRequest = useWorkflowStore((s) => s.myRequest);
   const taskPrefix = selectedTask?.instanceInfo.businessKey?.split('-')[0]?.toUpperCase() || '';
   const isPurchaseOrder = taskPrefix === 'PO';
-  const showViewOptions = isPurchaseOrder || taskPrefix === 'PR' || taskPrefix === 'NCM';
   const taskTimeZone = isPurchaseOrder ? 'Asia/Phnom_Penh' : undefined;
   const setSelectedTask = useWorkflowStore((s) => s.setSelectedTask);
   const navigate = useNavigate();
@@ -532,7 +531,7 @@ export default function TaskDetailPage() {
         subtitle={isPurchaseOrder ? t('workflow.po.title') : selectedTask?.instanceInfo.processName}
         onBack={handleBack}
         backTitle="Back"
-        rightAction={showViewOptions && (
+        rightAction={
           <button
             ref={viewOptionsButton}
             type="button"
@@ -545,7 +544,7 @@ export default function TaskDetailPage() {
           >
             <EllipsisVertical size={22} aria-hidden="true" />
           </button>
-        )}
+        }
       />
 
       <div className="flex-1 overflow-y-auto pb-4 flex flex-col">
@@ -701,15 +700,6 @@ export default function TaskDetailPage() {
                           </div>
                         </dl>
                       </div>
-
-                      {!showViewOptions && <button
-                        type="button"
-                        onClick={() => setIsDiagramOpen(true)}
-                        className="mt-1 flex items-center justify-center gap-2 w-full py-2 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 active:bg-blue-200 transition-colors cursor-pointer border border-blue-100/80"
-                      >
-                        <Eye size={15} />
-                        <span>{t('workflow.view_diagram')}</span>
-                      </button>}
                     </div>
                   )}
                 </div>      
@@ -753,19 +743,7 @@ export default function TaskDetailPage() {
             </div>
             
             {/* Data render */}
-            {activeTab === 'data-form' && (
-              <>
-                {!showViewOptions && <button
-                  type="button"
-                  onClick={() => setIsReportOpen(true)}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-[13px] font-medium text-blue-600 bg-white hover:bg-blue-50 transition-colors cursor-pointer border border-blue-100"
-                >
-                  <FileText size={16} />
-                  {t('workflow.view_pdf')}
-                </button>}
-                {renderDataFormContent()}
-              </>
-            )}
+            {activeTab === 'data-form' && renderDataFormContent()}
             
             {/* Activities render */}
             {activeTab === 'activities' && instanceData && (
