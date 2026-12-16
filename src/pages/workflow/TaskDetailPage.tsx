@@ -256,7 +256,9 @@ export default function TaskDetailPage() {
     || selectedTask?.instanceInfo.processInstanceId || instanceData?.processInstance?.procInstId;
   const reportProcessDefKey = isPurchaseOrder
     ? 'po_request_process'
-    : selectedTask?.instanceInfo.processDefKey || instanceData?.processInstance?.procDefKey || 'requisition_request_process';
+    : taskPrefix === 'PA'
+      ? 'quotations_comparison_process'
+      : selectedTask?.instanceInfo.processDefKey || instanceData?.processInstance?.procDefKey || 'requisition_request_process';
   const reportFileName = `${selectedTask?.instanceInfo.businessKey || 'request-form'}.pdf`;
 
   useEffect(() => {
@@ -494,7 +496,7 @@ export default function TaskDetailPage() {
       );
     }
 
-    if (taskConfig && detail) {
+    if (taskConfig?.Form && detail) {
       const FormComponent = taskConfig.Form;
       return <FormComponent selectedTask={selectedTask} instanceData={instanceData} detail={detail} />;
     }

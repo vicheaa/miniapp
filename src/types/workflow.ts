@@ -83,6 +83,7 @@ export interface WorkflowTask {
   owner: string;
   parentTaskId: string | null;
   formKey: string;
+  payloadType?: string;
   actions: TaskAction[];
   claimed: boolean;
   completed: boolean;

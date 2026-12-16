@@ -134,7 +134,7 @@ test('opens PA previews from task options when form details fail to load', async
         taskName: 'Manager Function Review',
         claimed: true,
         actions: [],
-        instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId },
+        instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId, processDefKey: 'legacy-pa-process' },
       }],
       total: 1,
     },
@@ -142,11 +142,18 @@ test('opens PA previews from task options when form details fail to load', async
   await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
     json: { task: { taskId }, processInstance: { procInstId: processInstanceId, state: 'IN_PROGRESS' } },
   }));
-  await page.route('**/services/pro/api/name/detail-by-process-flow/find', (route) => route.fulfill({ status: 500 }));
-  await page.route('**/services/reports/api/export/report/export-form/type/PDF', (route) => route.fulfill({
-    contentType: 'application/pdf',
-    body: Buffer.from(reportPdf('standard')),
-  }));
+  await page.route('**/services/pro/api/name/fetch-price-comparison-by-instance-id/find', (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ id: processInstanceId });
+    return route.fulfill({ status: 500 });
+  });
+  await page.route('**/services/reports/api/export/report/export-form/type/PDF', (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      processInstId: processInstanceId,
+      processDefKey: 'quotations_comparison_process',
+    });
+    return route.fulfill({ contentType: 'application/pdf', body: Buffer.from(reportPdf('standard')) });
+  });
   await page.route('**/services/workflow/api/v1/workflow/name/fetchDiagram/find', (route) => route.fulfill({
     json: { status: 'IN_PROGRESS', taskList: [] },
   }));
@@ -171,6 +178,175 @@ test('opens PA previews from task options when form details fail to load', async
   await taskOptions.click();
   await viewDiagram.click();
   await expect(page.getByRole('heading', { name: 'View Diagram' })).toBeVisible();
+});
+
+test('shows the green Selected badge on PA quotes and omits the Lowest badge', async ({ page }) => {
+  const businessKey = 'PA-OFL-000003';
+  const quote = (vendorId: number, vendorName: string, priceOffer: number, price: number, selected = false) =>
+    ({ vendorId, vendorName, priceOffer, price, selected });
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await installBridge(page, {});
+  await page.route(taskListUrl, (route) => route.fulfill({
+    json: { items: [{
+      taskId: 'pa-task',
+      taskName: 'Manager Function Review',
+      completed: true,
+      instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId: 'pa-instance' },
+    }], total: 1 },
+  }));
+  await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
+    json: { task: { taskId: 'pa-task', completed: true }, processInstance: { procInstId: 'pa-instance' } },
+  }));
+  await page.route('**/services/pro/api/name/fetch-price-comparison-by-instance-id/find', (route) => route.fulfill({
+    json: {
+      justifications: 'Khmer Tech is recommended.',
+      items: [{
+        id: 2090, seq: 1, itemCode: 'FI04000001', itemName: 'Laptop',
+        description: 'Thinkpad E14 Ram:16GB/512GB', qty: 10, uomName: 'Unit',
+        previousPrice: 1729, previousPriceCurr: 'USD', targetPrice: 0,
+        items: [
+          quote(148, 'V-Tech Computer', 0, 1250), quote(-1028, 'Khmer Tech', 1, 1280),
+          quote(148, 'V-Tech Computer', 1, 1300), quote(-1028, 'Khmer Tech', 0, 1280, true),
+        ],
+      }],
+      otherCosts: [
+        { id: 1, type: 'total', items: [{ id: 2, vendorId: -1028, priceOffer: 1, amount: 16230 }] },
+        { id: 3, type: 'term', providerName: 'Payment Term', items: [{ vendorId: -1028, priceOffer: 0, text: 'COD' }] },
+      ],
+    },
+  }));
+
+  await page.goto('/');
+  await page.getByText(businessKey, { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Thinkpad E14 Ram:16GB/512GB', exact: true })).toBeVisible();
+  await expect(page.getByText('Memory', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Not set')).toBeVisible();
+  const table = page.getByRole('table', { name: 'Unit price comparison' });
+  const selected = table.getByRole('row', { name: /Khmer Tech/ });
+  const selectedBadge = selected.getByText('Selected');
+  await expect(selectedBadge).toBeVisible();
+  await expect(selectedBadge).toHaveClass(/\bbg-green-100\b/);
+  await expect(table.getByText('Lowest', { exact: true })).toHaveCount(0);
+  await expect(table.getByRole('row', { name: /V-Tech Computer/ }).getByRole('cell')).toHaveText(['$1,300.00', '$1,250.00']);
+  expect(await table.evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  await expect(page.getByText('$16,230.00')).toBeVisible();
+  await page.getByText('Totals and Vendor Summary').click();
+  await expect(page.getByText('$16,230.00')).toBeHidden();
+  await expect(page.getByText('Cash on delivery')).toBeVisible();
+  await expect(page.getByText('Khmer Tech is recommended.')).toBeVisible();
+});
+
+for (const action of [
+  { name: 'Approve', value: 'Approved' },
+  { name: 'Review', value: 'Reviewed' },
+  { name: 'Propose', value: 'Proposed' },
+]) {
+  test(`submits PA ${action.name} with the workflow form key, comment, and uploaded file IDs`, async ({ page }) => {
+    const businessKey = 'PA-OFL-000003';
+    const taskName = `Manager Function (Requester) (${action.name})`;
+    const formKey = `pa-requester-${action.name.toLowerCase()}-form`;
+    const submissions: unknown[] = [];
+    let uploads = 0;
+
+    await installBridge(page, {});
+    await page.route(taskListUrl, (route) => route.fulfill({
+      json: { items: [{
+        taskId: 'pa-task', taskName, claimed: true, actions: [action], formKey: 'stale-form-key',
+        instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId: 'pa-instance' },
+      }], total: 1 },
+    }));
+    await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
+      json: {
+        task: { taskId: 'pa-task', taskName, formKey, claimed: true, actions: [action] },
+        processInstance: { procInstId: 'pa-instance' },
+        activities: [{ id: 'review', taskName: 'Procurement review', action: 'Reviewed', actionBy: 'Buyer', actionDate: '2026-11-11T08:30:37Z' }],
+      },
+    }));
+    await page.route('**/services/pro/api/name/fetch-price-comparison-by-instance-id/find', (route) => route.fulfill({
+      json: { formNo: businessKey, items: [] },
+    }));
+    await page.route('**/services/central/api/upload/multi', (route) => {
+      uploads += 1;
+      expect(route.request().postData()).toContain('approval.txt');
+      return route.fulfill({ json: [{ fileId: 'approval-file-id' }] });
+    });
+    await page.route('**/services/workflow/api/v1/workflow/name/completeTask/exec', (route) => {
+      submissions.push(route.request().postDataJSON());
+      return route.fulfill({ status: submissions.length === 1 ? 500 : 204 });
+    });
+
+    await page.goto('/');
+    await page.getByText(businessKey, { exact: true }).click();
+    await page.getByRole('button', { name: action.name, exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: taskName });
+    await drawer.getByText('Activities', { exact: true }).click();
+    await expect(drawer.getByText('Procurement review')).toBeVisible();
+    const comment = drawer.getByRole('textbox', { name: 'Comment' });
+    const submit = drawer.getByRole('button', { name: 'Submit', exact: true });
+    await comment.fill('Draft');
+    await drawer.getByRole('button', { name: 'Reset' }).click();
+    await expect(comment).toHaveValue('');
+    await submit.click();
+    await expect(drawer.getByRole('alert')).toHaveText('Enter a comment before submitting.');
+    expect(submissions).toEqual([]);
+
+    await comment.fill('  Checked the price comparison.  ');
+    await drawer.getByLabel('Add Files').setInputFiles({ name: 'approval.txt', mimeType: 'text/plain', buffer: Buffer.from('approved') });
+    await submit.click();
+    await expect(drawer.getByRole('alert')).toContainText('Failed to complete task');
+    await submit.click();
+    await expect(page).toHaveURL(/#\/$/);
+    expect(uploads).toBe(1);
+    const payload = {
+      action: action.value, payloadType: formKey, taskId: 'pa-task', payloadData: {},
+      comment: 'Checked the price comparison.', uploadedFiles: ['approval-file-id'], fetchCurrentTask: false,
+    };
+    expect(submissions).toEqual([payload, payload]);
+  });
+}
+
+test('keeps PO quantity approvals on the PO review endpoint', async ({ page }) => {
+  const businessKey = 'PO-OFL-000003';
+  const taskName = 'SM, Function (Approve)';
+  const formKey = 'po_request_ofl_sm_function';
+  const approvals: unknown[] = [];
+
+  await installBridge(page, {});
+  await page.route(taskListUrl, (route) => route.fulfill({
+    json: { items: [{
+      taskId: 'po-task', taskName, formKey, claimed: true, actions: [{ name: 'Approve', value: 'Approved' }],
+      instanceInfo: { businessKey, processName: 'Purchase Order', processInstanceId: 'po-instance' },
+    }], total: 1 },
+  }));
+  await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
+    json: { task: { taskId: 'po-task', taskName, formKey }, processInstance: { procInstId: 'po-instance' } },
+  }));
+  await page.route('**/services/pro/api/name/fetch-po-request-by-instance-id/find', (route) => route.fulfill({
+    json: { formNo: businessKey, totalAmount: 200, paymentDue: 200, items: [
+      { id: 15, itemName: 'Laptop', itemCode: 'FI04000001', qty: 2, price: 100, amountAfterDiscount: 200 },
+    ] },
+  }));
+  await page.route('**/services/pro/api/name/save-po-review/exec', (route) => {
+    approvals.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/');
+  await page.getByText(businessKey, { exact: true }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: taskName });
+  await drawer.getByRole('spinbutton', { name: 'Quantity for Laptop' }).fill('3');
+  const submit = drawer.getByRole('button', { name: 'Submit', exact: true });
+  await submit.click();
+  await expect(drawer.getByRole('alert')).toHaveText('Enter a comment explaining the quantity increase.');
+  await drawer.getByRole('textbox', { name: 'Comment' }).fill('One more laptop required.');
+  await submit.click();
+  await expect(page).toHaveURL(/#\/$/);
+  expect(approvals).toEqual([{
+    processInstId: 'po-instance', taskId: 'po-task', actionName: 'Approved', comment: 'One more laptop required.',
+    lines: [{ id: 15, qty: 3 }], removedLineIds: [], fileIds: [],
+  }]);
 });
 
 test('shares a native refresh and replays a rejected workflow request with its original body', async ({ page }) => {

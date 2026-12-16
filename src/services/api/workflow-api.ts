@@ -5,6 +5,7 @@ import type {
   BasicContactInfo,
   FileMetadata,
   ProcessFlowDetail,
+  PurchaseApprovalDetail,
   PurchaseOrderDetail,
   PurchaseOrderReviewPayload,
   FnsRequestDetail,
@@ -140,6 +141,16 @@ export async function fetchProcessFlowDetail(processInstanceId: string): Promise
     throw new Error(`The server denied access to this form (HTTP 403).${reason}${reference}`);
   }
   if (!res.ok) throw new Error(`Failed to fetch process flow details: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`);
+  return res.json();
+}
+
+/** Fetch purchase approval details by process instance ID. */
+export async function fetchPurchaseApprovalDetail(processInstanceId: string): Promise<PurchaseApprovalDetail> {
+  const res = await fetchWorkflow('/services/pro/api/name/fetch-price-comparison-by-instance-id/find', {
+    method: 'POST',
+    body: JSON.stringify({ id: processInstanceId }),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch purchase approval details: HTTP ${res.status}`);
   return res.json();
 }
 

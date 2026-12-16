@@ -48,6 +48,7 @@ export interface TaskInstanceData {
     owner: string | null;
     parentTaskId: string | null;
     formKey: string;
+    payloadType?: string;
     actions: { name: string; value: string }[];
     claimed: boolean;
     completed: boolean;
@@ -148,6 +149,77 @@ export interface ProcessFlowDetail {
   items: RequisitionItem[];
   services: any[];
   fileIds: any[];
+}
+
+interface PurchaseApprovalQuotation {
+  id: number;
+  quotationId: number;
+  quotationNo: string;
+  priceOffer: number;
+  vendorId: number;
+  vendorCode: string | null;
+  vendorName: string;
+  selected: boolean;
+  price: number;
+  integratedStatus: string | null;
+  quotationItemId: number;
+  buId: number | null;
+}
+
+interface PurchaseApprovalItem {
+  id: number;
+  seq: number;
+  baseItemId: number;
+  baseType: string;
+  itemId: number;
+  itemCode: string;
+  itemName: string;
+  description: string;
+  qty: number;
+  targetPrice: number;
+  uomId: number;
+  uomName: string;
+  previousPrice: number;
+  previousPriceCurr: string;
+  savingType: string;
+  buId: number;
+  items: PurchaseApprovalQuotation[];
+}
+
+interface PurchaseApprovalOtherCost {
+  id: number;
+  providerName: string;
+  type: string;
+  seq: number;
+  items: {
+    id: number;
+    priceOffer: number;
+    vendorId: number;
+    amount: number | null;
+    selected: boolean;
+    text: string | null;
+  }[];
+}
+
+export interface PurchaseApprovalDetail {
+  id: number;
+  formNo: string;
+  justifications: string | null;
+  isService: boolean;
+  status: string | null;
+  workflowStatus: string;
+  createdBy: string;
+  createdDate: string;
+  lastModifiedBy: string | null;
+  lastModifiedDate: string | null;
+  items: PurchaseApprovalItem[];
+  otherCosts: PurchaseApprovalOtherCost[];
+  attachedFiles: unknown[];
+  quotations: PurchaseApprovalQuotation[];
+  acceptedBy: unknown;
+  acceptedFunction: unknown;
+  proUnitManager: unknown;
+  proUnitManagerName: string | null;
 }
 
 export interface PurchaseOrderQuote {
