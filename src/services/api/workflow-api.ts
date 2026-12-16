@@ -9,6 +9,7 @@ import type {
   PurchaseOrderDetail,
   PurchaseOrderReviewPayload,
   FnsRequestDetail,
+  ItRequestDetail,
   NCMRequestDetail,
   BudgetCode
 } from '../../types/workflow-detail';
@@ -419,4 +420,26 @@ export async function fetchAvailableUsers(procInstId: string): Promise<Available
   });
   if (!res.ok) throw new Error(`Failed to fetch available users: ${res.status} ${res.statusText}`);
   return res.json();
+}
+
+export async function fetchItRequestDetail(processInstanceId: string): Promise<ItRequestDetail> {
+  const res = await fetchWorkflow('/services/ict/api/name/fetch-item-it-request-by-pro-instance-id/find', {
+    method: 'POST',
+    body: JSON.stringify({ id: processInstanceId }),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch IT request details: HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function fetchAvailableCandidates(taskDefKey: string): Promise<Pick<AvailableUser, 'id' | 'name'>[]> {
+  const res = await fetchWorkflow('/services/workflow/api/v1/workflow/name/list-available-candidate/list', {
+    method: 'POST',
+    body: JSON.stringify({ taskDefKey }),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch candidates: HTTP ${res.status}`);
+  const candidates = await res.json();
+  if (!Array.isArray(candidates) || candidates.some(user => !user?.id || !user.name)) {
+    throw new Error('Invalid candidate list');
+  }
+  return candidates;
 }

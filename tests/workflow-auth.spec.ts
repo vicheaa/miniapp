@@ -237,35 +237,54 @@ test('shows the green Selected badge on PA quotes and omits the Lowest badge', a
   await expect(page.getByText('Khmer Tech is recommended.')).toBeVisible();
 });
 
-for (const action of [
-  { name: 'Approve', value: 'Approved' },
-  { name: 'Review', value: 'Reviewed' },
-  { name: 'Propose', value: 'Proposed' },
+for (const { prefix, ...action } of [
+  { prefix: 'ITR', name: 'Reassign', value: 'Reassigned' },
+  { prefix: 'ITR', name: 'Approve', value: 'Approved' },
+  { prefix: 'PA', name: 'Approve', value: 'Approved' },
+  { prefix: 'PA', name: 'Review', value: 'Reviewed' },
+  { prefix: 'PA', name: 'Propose', value: 'Proposed' },
 ]) {
-  test(`submits PA ${action.name} with the workflow form key, comment, and uploaded file IDs`, async ({ page }) => {
-    const businessKey = 'PA-OFL-000003';
+  test(`submits ${prefix} ${action.name} with the workflow form key, comment, and uploaded file IDs`, async ({ page }) => {
+    const reassign = action.name === 'Reassign';
+    if (reassign) {
+      await page.route('**/services/workflow/api/v1/workflow/name/list-available-candidate/list', route => {
+        expect(route.request().postDataJSON()).toEqual({ taskDefKey: 'it_request_it_support' });
+        return route.fulfill({ json: [{ id: 'support-1', name: 'Sam' }] });
+      });
+    }
+    const businessKey = `${prefix}-OFL-000003`;
     const taskName = `Manager Function (Requester) (${action.name})`;
-    const formKey = `pa-requester-${action.name.toLowerCase()}-form`;
+    const formKey = `${prefix.toLowerCase()}-requester-${action.name.toLowerCase()}-form`;
     const submissions: unknown[] = [];
     let uploads = 0;
 
     await installBridge(page, {});
     await page.route(taskListUrl, (route) => route.fulfill({
       json: { items: [{
-        taskId: 'pa-task', taskName, claimed: true, actions: [action], formKey: 'stale-form-key',
-        instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId: 'pa-instance' },
+        taskId: 'workflow-task', taskName, claimed: true, actions: [action], formKey: 'stale-form-key',
+        instanceInfo: { businessKey, processName: 'Purchase Approval Request', processInstanceId: 'workflow-instance' },
       }], total: 1 },
     }));
     await page.route('**/services/workflow/api/v1/workflow/name/fetchInstanceData/find', (route) => route.fulfill({
       json: {
-        task: { taskId: 'pa-task', taskName, formKey, claimed: true, actions: [action] },
-        processInstance: { procInstId: 'pa-instance' },
+        task: { taskId: 'workflow-task', taskName, formKey, claimed: true, actions: [action] },
+        processInstance: { procInstId: 'workflow-instance' },
         activities: [{ id: 'review', taskName: 'Procurement review', action: 'Reviewed', actionBy: 'Buyer', actionDate: '2026-11-11T08:30:37Z' }],
       },
     }));
-    await page.route('**/services/pro/api/name/fetch-price-comparison-by-instance-id/find', (route) => route.fulfill({
-      json: { formNo: businessKey, items: [] },
-    }));
+    if (prefix === 'ITR') {
+      await page.route('**/services/ict/api/name/fetch-item-it-request-by-pro-instance-id/find', (route) => {
+        expect(route.request().postDataJSON()).toEqual({ id: 'workflow-instance' });
+        return route.fulfill({ json: {
+          id: 2017, reason: 'Lose phone', requestTypeId: 2, completedBy: null, completedDate: null,
+          items: [{ id: 2021, category: 'CCTV', itemName: 'HOF', remarks: null }],
+        } });
+      });
+    } else {
+      await page.route('**/services/pro/api/name/fetch-price-comparison-by-instance-id/find', (route) => route.fulfill({
+        json: { formNo: businessKey, items: [] },
+      }));
+    }
     await page.route('**/services/central/api/upload/multi', (route) => {
       uploads += 1;
       expect(route.request().postData()).toContain('approval.txt');
@@ -278,17 +297,34 @@ for (const action of [
 
     await page.goto('/');
     await page.getByText(businessKey, { exact: true }).click();
+    if (prefix === 'ITR') {
+      for (const value of ['CCTV Review Request', 'Lose phone', 'CCTV', 'HOF']) {
+        await expect(page.getByText(value, { exact: true })).toBeVisible();
+      }
+    }
     await page.getByRole('button', { name: action.name, exact: true }).click();
-    const drawer = page.getByRole('dialog', { name: taskName });
-    await drawer.getByText('Activities', { exact: true }).click();
-    await expect(drawer.getByText('Procurement review')).toBeVisible();
-    const comment = drawer.getByRole('textbox', { name: 'Comment' });
+    const drawer = page.getByRole('dialog', { name: reassign ? 'Reassign Task' : taskName });
+    const assignee = drawer.getByRole('combobox', { name: 'Assign To' });
+    if (reassign) {
+      await expect(drawer.getByText('Activities')).toHaveCount(0);
+      await assignee.selectOption({ label: 'Sam' });
+    } else {
+      await drawer.getByText('Activities', { exact: true }).click();
+      await expect(drawer.getByText('Procurement review')).toBeVisible();
+    }
+    const comment = drawer.getByRole('textbox', { name: reassign ? 'Remarks' : 'Comment' });
     const submit = drawer.getByRole('button', { name: 'Submit', exact: true });
     await comment.fill('Draft');
     await drawer.getByRole('button', { name: 'Reset' }).click();
     await expect(comment).toHaveValue('');
+    if (reassign) {
+      await expect(assignee).toHaveValue('');
+      await submit.click();
+      await expect(drawer.getByRole('alert')).toHaveText('Select an assignee.');
+      await assignee.selectOption({ label: 'Sam' });
+    }
     await submit.click();
-    await expect(drawer.getByRole('alert')).toHaveText('Enter a comment before submitting.');
+    await expect(drawer.getByRole('alert')).toHaveText(reassign ? 'Enter remarks before submitting.' : 'Enter a comment before submitting.');
     expect(submissions).toEqual([]);
 
     await comment.fill('  Checked the price comparison.  ');
@@ -299,7 +335,7 @@ for (const action of [
     await expect(page).toHaveURL(/#\/$/);
     expect(uploads).toBe(1);
     const payload = {
-      action: action.value, payloadType: formKey, taskId: 'pa-task', payloadData: {},
+      action: action.value, payloadType: formKey, taskId: 'workflow-task', payloadData: reassign ? { assignTo: 'support-1' } : {},
       comment: 'Checked the price comparison.', uploadedFiles: ['approval-file-id'], fetchCurrentTask: false,
     };
     expect(submissions).toEqual([payload, payload]);

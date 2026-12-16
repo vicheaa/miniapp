@@ -4,9 +4,10 @@ import PurchaseRequisitionActions from './purchase-requisition/Actions';
 import PurchaseOrderForm from './purchase-order';
 import PurchaseOrderActions from './purchase-order/Action';
 import PurchaseApprovalForm from './purchase-approval';
-import PurchaseApprovalActions from './purchase-approval/Action';
+import ApprovalActions from './ApprovalActions';
 import FmaNewStaffRequestForm from './fma-new-staff-request';
 import FmaNewStaffRequestActions from './fma-new-staff-request/Actions';
+import ItRequestDetailForm from './it-request/DetailForm';
 import ItRequestForm from './it-request';
 import ItRequestActions from './it-request/Actions';
 import FmaNCMRequestForm from './fma-ncm-request';
@@ -17,6 +18,7 @@ import {
   fetchPurchaseOrderDetail,
   fetchFmaNewStaffRequestDetail,
   fetchFmaNCMDetail,
+  fetchItRequestDetail,
 } from '@/services/api/workflow-api';
 
 export interface TaskTypeConfig {
@@ -39,7 +41,7 @@ export interface TaskTypeConfig {
 export const taskRegistry: Record<string, TaskTypeConfig> = {
   PA: {
     Form: PurchaseApprovalForm,
-    Actions: PurchaseApprovalActions,
+    Actions: ApprovalActions,
     fetchDetail: fetchPurchaseApprovalDetail,
   },
   PO: {
@@ -61,6 +63,11 @@ export const taskRegistry: Record<string, TaskTypeConfig> = {
     Form: FmaNCMRequestForm,
     Actions: FmaNCMRequestActions,
     fetchDetail: fetchFmaNCMDetail,
+  },
+  ITR: {
+    Form: ItRequestDetailForm,
+    Actions: (props) => React.createElement(ApprovalActions, { ...props, isItRequest: true }),
+    fetchDetail: fetchItRequestDetail,
   },
   IT: {
     Form: ItRequestForm,

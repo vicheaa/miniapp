@@ -436,3 +436,17 @@ export interface NCMRequestDetail {
   items: NCMRequestItem[];
   fileIds: string[];
 }
+
+export interface ItRequestDetail {
+  id: number;
+  reason: string | null;
+  requestTypeId: number;
+  completedBy: string | null;
+  completedDate: string | null;
+  items: {
+    id: number;
+    category: string;
+    itemName: string;
+    remarks: string | null;
+  }[];
+}

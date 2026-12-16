@@ -13,7 +13,8 @@ import { formatDateTimeCompact } from '@/utils/format';
 interface TaskActionDrawerProps {
   title: string;
   actionLabel: string;
-  activities: TaskInstanceData['activities'];
+  commentLabel?: string;
+  activities?: TaskInstanceData['activities'];
   claimed: boolean;
   unavailableReason?: string;
   commentRequired?: boolean;
@@ -33,6 +34,7 @@ export default function TaskActionDrawer({
   activities,
   claimed,
   unavailableReason,
+  commentLabel = 'Comment',
   commentRequired = true,
   commentError = 'Enter a comment before submitting.',
   validate,
@@ -106,7 +108,7 @@ export default function TaskActionDrawer({
           <DrawerTitle className={`min-w-0 break-words ${taskDetailStyles.heading}`}>
             {title}
           </DrawerTitle>
-          <DrawerDescription className="sr-only">Submit a comment and optional files.</DrawerDescription>
+          <DrawerDescription className="sr-only">Submit {commentLabel.toLowerCase()} and optional files.</DrawerDescription>
           <button type="button" aria-label={`Close ${actionLabel.toLowerCase()}`} disabled={submitting} onClick={close}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-gray-500 disabled:opacity-50">
             <X size={18} aria-hidden="true" />
@@ -115,7 +117,7 @@ export default function TaskActionDrawer({
 
         <form noValidate onSubmit={submit} className="flex min-h-0 flex-col">
           <div data-action-drawer-scroll className={`min-h-0 overflow-y-auto overscroll-contain p-4 ${renderFields ? 'space-y-3' : 'space-y-4'}`}>
-            <details className={`group ${taskDetailStyles.card}`}>
+            {activities && <details className={`group ${taskDetailStyles.card}`}>
               <summary className={`flex min-h-11 cursor-pointer list-none items-center justify-between px-3 ${taskDetailStyles.heading} [&::-webkit-details-marker]:hidden`}>
                 Activities
                 <ChevronDown size={16} aria-hidden="true" className="text-gray-400 group-open:rotate-180" />
@@ -139,14 +141,14 @@ export default function TaskActionDrawer({
                   </ol>
                 ) : <p className="text-xs text-gray-500">No activities recorded.</p>}
               </div>
-            </details>
+            </details>}
 
             {renderFields?.(submitting, () => setError(''))}
             {unavailableReason && <p className={taskDetailStyles.value}>{unavailableReason}</p>}
 
             <div className="space-y-1.5">
               <label htmlFor={commentId} className={taskDetailStyles.value}>
-                {commentRequired && <span className="text-red-600" aria-hidden="true">* </span>}Comment
+                {commentRequired && <span className="text-red-600" aria-hidden="true">* </span>}{commentLabel}
               </label>
               <textarea
                 id={commentId}
