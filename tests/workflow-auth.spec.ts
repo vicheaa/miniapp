@@ -9,16 +9,18 @@ const taskListUrl = '**/services/central/api/name/task-page/list-paging/**';
 
 async function installBridge(page: Page, {
   initialToken = expiredToken,
+  myRequest,
   readToken,
   refresh,
 }: {
   initialToken?: string;
+  myRequest?: boolean;
   readToken?: () => string;
   refresh?: (rejectedToken: string) => Promise<string>;
 }) {
   if (readToken) await page.exposeFunction('testReadAuthToken', readToken);
   if (refresh) await page.exposeFunction('testRefreshAuthToken', refresh);
-  await page.addInitScript(({ initialToken, hasReadToken, hasRefresh }) => {
+  await page.addInitScript(({ initialToken, myRequest, hasReadToken, hasRefresh }) => {
     const callbacks = new Map<string, (data: { token: string }) => void>();
     const nativeWindow = window as unknown as {
       superApp: unknown;
@@ -28,6 +30,7 @@ async function installBridge(page: Page, {
     };
     let currentToken = initialToken;
     nativeWindow.superApp = {
+      getInitParams: async () => ({ myRequest }),
       getAuthToken: async () => hasReadToken ? nativeWindow.testReadAuthToken() : currentToken,
       refreshAuthToken: hasRefresh ? async (token: string) => {
         currentToken = await nativeWindow.testRefreshAuthToken(token);
@@ -40,7 +43,7 @@ async function installBridge(page: Page, {
       currentToken = token;
       callbacks.get('tokenRefreshed')?.({ token });
     };
-  }, { initialToken, hasReadToken: !!readToken, hasRefresh: !!refresh });
+  }, { initialToken, myRequest, hasReadToken: !!readToken, hasRefresh: !!refresh });
 }
 
 async function changeTaskFilter(page: Page) {
@@ -277,7 +280,10 @@ for (const { prefix, ...action } of [
         expect(route.request().postDataJSON()).toEqual({ id: 'workflow-instance' });
         return route.fulfill({ json: {
           id: 2017, reason: 'Lose phone', requestTypeId: 2, completedBy: null, completedDate: null,
-          items: [{ id: 2021, category: 'CCTV', itemName: 'HOF', remarks: null }],
+          items: [{
+            id: 9962, category: 'CCTV', itemName: 'HOF', remarks: null,
+            requestedDate: '2026-12-14T01:00:00Z', requestedDateTo: '2026-12-17T00:00:00Z',
+          }],
         } });
       });
     } else {
@@ -298,9 +304,12 @@ for (const { prefix, ...action } of [
     await page.goto('/');
     await page.getByText(businessKey, { exact: true }).click();
     if (prefix === 'ITR') {
-      for (const value of ['CCTV Review Request', 'Lose phone', 'CCTV', 'HOF']) {
-        await expect(page.getByText(value, { exact: true })).toBeVisible();
-      }
+      const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'CCTV Review Request' }) });
+      await expect(card.locator('dt')).toHaveText(['CCTV Location', 'Footage Date', 'Reason', 'Remarks']);
+      await expect(card.locator('dd')).toHaveText([
+        'HOF', /14\sDec\s26(?:,|\sat)?\s08:00 – 17\sDec\s26(?:,|\sat)?\s07:00/, 'Lose phone', '—',
+      ]);
+      await expect(page.getByRole('table', { name: 'Requested items' })).toHaveCount(0);
     }
     await page.getByRole('button', { name: action.name, exact: true }).click();
     const drawer = page.getByRole('dialog', { name: reassign ? 'Reassign Task' : taskName });
@@ -532,4 +541,51 @@ test('uses a token published by the Super App for subsequent workflow requests',
   expect((await nextRequest).headers().authorization).toBe(renewedAuthorization);
   await expect(page.getByText('No pending tasks found.')).toBeVisible();
   expect(headers).toEqual([expiredAuthorization, renewedAuthorization]);
+});
+
+test('sends My Requests filter criteria for each status', async ({ page }) => {
+  await installBridge(page, { myRequest: true });
+  const bodies: Record<string, unknown>[] = [];
+  await page.route(taskListUrl, async route => {
+    bodies.push(route.request().postDataJSON());
+    await route.fulfill({ json: { items: [], total: 0 } });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Pending', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Open|Waiting)$/ })).toHaveCount(0);
+  for (const [name, criteria] of [
+    ['Pending', { filter: 'AVAILABLE' }],
+    ['In-Progress', { filter: 'ASSIGNED' }],
+    ['Complete', { filter: 'COMPLETED', byRequest: true, outcome: 'COMPLETED' }],
+    ['Reject', { filter: 'COMPLETED', byRequest: true, outcome: 'REJECTED' }],
+  ] as const) {
+    if (name !== 'Pending') await page.getByRole('button', { name, exact: true }).click();
+    await expect.poll(() => bodies.at(-1)).toEqual({
+      ...criteria,
+      buKeys: ['PR', 'NCM', 'PO', 'PA', 'ITR'],
+      latest: true,
+      myRequest: true,
+    });
+  }
+});
+
+test('filters completed Approval tasks by In-Progress outcome', async ({ page }) => {
+  await installBridge(page, { myRequest: false });
+  const bodies: Record<string, unknown>[] = [];
+  await page.route(taskListUrl, async route => {
+    bodies.push(route.request().postDataJSON());
+    await route.fulfill({ json: { items: [], total: 0 } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'My Tasks' }).click();
+  await page.getByRole('menuitemradio', { name: 'Completed Tasks' }).click();
+  await page.getByRole('button', { name: 'In-Progress', exact: true }).click();
+  await expect.poll(() => bodies.at(-1)).toEqual({
+    filter: 'COMPLETED',
+    byRequest: true,
+    outcome: 'RUNNING',
+    myRequest: false,
+    latest: true,
+    buKeys: ['PR', 'NCM', 'PO', 'PA', 'ITR'],
+  });
 });

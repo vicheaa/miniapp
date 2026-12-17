@@ -50,16 +50,21 @@ export async function fetchWorkflowTasks(
 ): Promise<WorkflowTaskPage> {
   const url = `/services/central/api/name/task-page/list-paging/page/${page}/size/${size}` as const;
 
+  const criteria = {
+    filter: filter ?? "AVAILABLE",
+    ...(filter === "COMPLETED"
+      ? { byRequest: true, outcome: taskStatus?.[0] }
+      : taskStatus?.length && { taskStatus }),
+    latest: latest ?? true,
+    myRequest: myRequest ?? false,
+    buKeys: buKeys && buKeys.length > 0 ? buKeys : ["PR", "NCM", "PO", "PO-OFL"],
+  };
+  if (import.meta.env.DEV && criteria.myRequest) {
+    console.info('[My Requests] filter criteria', { page, size, ...criteria, hasSearch: !!searchValue });
+  }
   const res = await fetchWorkflow(url, {
     method: 'POST',
-    body: JSON.stringify({
-      filter: filter ?? "AVAILABLE",
-      latest: latest ?? true,
-      myRequest: myRequest ?? false,
-      buKeys: buKeys && buKeys.length > 0 ? buKeys : ["PR", "NCM", "PO", "PO-OFL"],
-      ...(taskStatus && taskStatus.length > 0 && { taskStatus }),
-      ...(searchValue && { searchValue }),
-    })
+    body: JSON.stringify({ ...criteria, ...(searchValue && { searchValue }) }),
   });
   if (!res.ok) throw new Error(`API error: ${res.status} ${res.statusText}`);
 

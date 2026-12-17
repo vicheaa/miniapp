@@ -106,7 +106,7 @@
         "my_tasks": "My Tasks",
         "completed_tasks": "Completed Tasks",
         "status_all": "All",
-        "status_open": "Open",
+        "status_waiting": "Waiting",
         "status_pending": "Pending",
         "status_in_progress": "In-Progress",
         "status_completed": "Complete",

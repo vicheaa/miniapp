@@ -46,6 +46,8 @@ export default function TaskCard({
   t: (k: string) => string;
 }) {
   const rows = getTaskDetailRows(task, t);
+  const status = task.requestResult?.trim() || task.taskAction?.trim() || 'Pending';
+  const badgeStatus = /^(running|waiting)$/i.test(status) ? 'Pending' : status;
 
   return (
     <div
@@ -77,7 +79,7 @@ export default function TaskCard({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <StatusBadge status={task.taskAction?? 'Pending'} />
+          <StatusBadge status={badgeStatus} />
           <button
             type="button"
             onClick={(e) => {

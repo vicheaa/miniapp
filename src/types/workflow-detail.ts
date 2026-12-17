@@ -441,12 +441,15 @@ export interface ItRequestDetail {
   id: number;
   reason: string | null;
   requestTypeId: number;
+  footageDate?: string | null;
   completedBy: string | null;
   completedDate: string | null;
   items: {
     id: number;
     category: string;
     itemName: string;
+    requestedDate?: string | null;
+    requestedDateTo?: string | null;
     remarks: string | null;
   }[];
 }

@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import type { WorkflowTask } from '../types/workflow';
 import { safeStorage } from '../lib/safe-storage';
 
+export const DEFAULT_BU_KEYS = ['PR', 'NCM', 'PO', 'PA', 'ITR'];
+
 export type WorkflowStatusFilter = 'ALL' | 'OPEN' | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'REJECTED';
 
 interface WorkflowStore {
@@ -64,13 +66,13 @@ export const useWorkflowStore = create<WorkflowStore>()(
         set((state) => ({
           myRequest,
           statusFilter: myRequest
-            ? (['OPEN', 'PENDING', 'IN_PROGRESS', 'COMPLETED', 'REJECTED'].includes(state.statusFilter) && state.statusFilter !== 'ALL'
+            ? (['IN_PROGRESS', 'COMPLETED', 'REJECTED'].includes(state.statusFilter)
                 ? state.statusFilter
                 : 'OPEN')
             : (state.statusFilter === 'OPEN' ? 'ALL' : state.statusFilter),
         })),
 
-      buKeys: ['PR', 'NCM', "PO", "PA", 'ITR'],
+      buKeys: DEFAULT_BU_KEYS,
       setBuKeys: (buKeys) => set({ buKeys }),
 
       isFilterBtndisable: false,

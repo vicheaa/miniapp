@@ -97,6 +97,9 @@ export interface WorkflowTask {
   subTaskName: string | null;
   workflowStatus?: string;
   taskAction?: string;
+  requestEnded?: string | null;
+  action?: string | null;
+  requestResult?: string | null;
 }
 
 /** Paginated response from the task list API. */

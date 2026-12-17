@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useWorkflowStore } from '../store/workflowStore';
+import { DEFAULT_BU_KEYS, useWorkflowStore } from '../store/workflowStore';
 import { useMiniAppStore } from '../store/miniAppStore';
 import { fetchWorkflowTasks } from '../services/api/workflow-api';
 import { useDebounce } from './useDebounce';
@@ -21,38 +21,19 @@ export function useWorkflowTasksInfiniteQuery() {
   let taskStatuses: string[] = [];
 
   if (myRequest) {
-    const activeStatus = (statusFilter === 'ALL' || !statusFilter) ? 'OPEN' : statusFilter;
-    switch (activeStatus) {
-      case 'OPEN':
-        effectiveFilter = 'AVAILABLE';
-        taskStatuses = ['PENDING', 'IN_PROGRESS'];
-        break;
-      case 'PENDING':
-        effectiveFilter = 'AVAILABLE';
-        taskStatuses = ['PENDING'];
-        break;
-      case 'IN_PROGRESS':
-        effectiveFilter = 'AVAILABLE';
-        taskStatuses = ['IN_PROGRESS'];
-        break;
-      case 'COMPLETED':
-        effectiveFilter = 'COMPLETED';
-        taskStatuses = ['COMPLETED'];
-        break;
-      case 'REJECTED':
-        effectiveFilter = 'COMPLETED';
-        taskStatuses = ['REJECTED'];
-        break;
-      default:
-        effectiveFilter = 'AVAILABLE';
-        taskStatuses = ['PENDING', 'IN_PROGRESS'];
-        break;
+    if (statusFilter === 'COMPLETED' || statusFilter === 'REJECTED') {
+      effectiveFilter = 'COMPLETED';
+      taskStatuses = [statusFilter];
+    } else {
+      effectiveFilter = statusFilter === 'IN_PROGRESS' ? 'ASSIGNED' : 'AVAILABLE';
     }
-  } else {
-    taskStatuses = filter === 'COMPLETED'
-      ? (statusFilter === 'ALL' ? [] : [statusFilter])
-      : [];
+  } else if (filter === 'COMPLETED' && statusFilter !== 'ALL') {
+    taskStatuses = [statusFilter === 'IN_PROGRESS' ? 'RUNNING' : statusFilter];
   }
+
+  const activeRequest = myRequest && effectiveFilter !== 'COMPLETED';
+  const effectiveLatest = activeRequest ? true : latest;
+  const effectiveBuKeys = activeRequest ? DEFAULT_BU_KEYS : buKeys;
 
   return useInfiniteQuery({
     queryKey: [
@@ -61,9 +42,9 @@ export function useWorkflowTasksInfiniteQuery() {
       effectiveFilter,
       taskStatuses,
       statusFilter,
-      latest,
+      effectiveLatest,
       myRequest,
-      buKeys,
+      effectiveBuKeys,
     ],
     queryFn: async ({ pageParam = 0 }) => {
       try {
@@ -71,11 +52,11 @@ export function useWorkflowTasksInfiniteQuery() {
           pageParam,
           PAGE_SIZE,
           effectiveFilter,
-          latest,
+          effectiveLatest,
           myRequest,
           debouncedSearchQuery || undefined,
           taskStatuses,
-          buKeys
+          effectiveBuKeys
         );
       } catch (err: any) {
         if (superApp) {
