@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HashRouter } from 'react-router-dom';
 import { appConfig } from './config';
@@ -12,26 +12,34 @@ const DevPanel = import.meta.env.DEV
   : null;
 
 export default function App() {
-  const [queryClient] = useState(() => new QueryClient({
+  const sessionVersion = useMiniAppStore((state) => state.sessionVersion);
+  const queryClient = useMemo(() => new QueryClient({
     defaultOptions: {
       queries: { refetchOnWindowFocus: false, retry: false, staleTime: 5 * 60_000 },
       mutations: { retry: false },
     },
-  }));
+  }), [sessionVersion]);
   const session = useSuperApp();
-  const sessionVersion = useMiniAppStore((state) => state.sessionVersion);
   const { t, language } = useTranslation();
 
   useEffect(() => { document.title = appConfig.title; }, []);
   useEffect(() => { document.documentElement.lang = language; }, [language]);
-  useEffect(() => {
+  useEffect(() => () => {
     void queryClient.cancelQueries();
     queryClient.clear();
-  }, [queryClient, sessionVersion]);
+  }, [queryClient]);
 
-  if (session.status === 'loading') {
-    return <main className="app-shell" role="status"><p className='font-inter'>{t('global.loading')}</p></main>;
-  }
+  useEffect(() => {
+    const bridge = session.bridge;
+    if (!bridge) return;
+    const refresh = () => { void queryClient.invalidateQueries({ queryKey: ['user-info'] }); };
+    const dispose = bridge.on('runtimeReady', refresh);
+    return () => {
+      if (typeof dispose === 'function') dispose();
+      else bridge.off?.('runtimeReady', refresh);
+    };
+  }, [session.bridge, queryClient]);
+
   if (session.status === 'error') {
     return (
       <main className="app-shell">
@@ -44,7 +52,7 @@ export default function App() {
     );
   }
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider key={sessionVersion} client={queryClient}>
       <HashRouter>
         <AppRoutes />
         {DevPanel && session.mock && (

@@ -29,6 +29,8 @@ export interface SuperAppBridge {
 
   /** Request the SuperApp to close this mini-app. */
   close(): void;
+  logout?(): void;
+  off?(event: string, cb: (data: unknown) => void): void;
 
   /** Update the native header title. */
   setTitle(title: string): void;

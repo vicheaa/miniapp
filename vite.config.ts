@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: proxyTarget
-        ? Object.fromEntries(['/api', '/services', '/files', '/storage'].map((prefix) => [
+        ? Object.fromEntries(['/mobile', '/api', '/services', '/files', '/storage'].map((prefix) => [
             prefix, { target: proxyTarget, changeOrigin: true },
           ]))
         : undefined,

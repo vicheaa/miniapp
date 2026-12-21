@@ -1,11 +1,38 @@
 {
   "global": {
-    "loading": "Connecting…",
     "connectionError": "Unable to open mini-app",
     "retry": "Retry"
   },
   "home": {
-    "title": "Ready to build",
-    "description": "Your mini-app is ready. Add your first feature here."
+    "hello": "Hello",
+    "view": "View profile",
+    "welcome": "Welcome back",
+    "stock": "Stock up with ease",
+    "description": "Choose your favorites and place your next order today.",
+    "new": "New Order",
+    "myOrders": "My Orders",
+    "promotions": "Promotions",
+    "all": "View all",
+    "essentials": "Everyday essentials",
+    "shopVital": "Shop Vital",
+    "picks": "Featured picks",
+    "home": "Home",
+    "orders": "Orders",
+    "profile": "My profile",
+    "cart": "My cart",
+    "personal": "Personal information",
+    "name": "Full name",
+    "shop": "Shop name",
+    "phone": "Phone number",
+    "delivery": "Delivery location",
+    "default": "Default location",
+    "map": "View on map",
+    "logout": "Sign out",
+    "noShop": "No shop registered",
+    "noLocation": "No delivery location available",
+    "error": "Unable to load your profile",
+    "language": "Switch to Khmer",
+    "location": "Shop location",
+    "soon": "Coming soon"
   }
 }

@@ -142,7 +142,7 @@ test('bootstrap: auth, JSON launch parameters, localization, and readiness', asy
   assert.equal(state.authToken, 'native-token');
   assert.deepEqual(state.initParams, { merchant: 'example' });
   assert.equal(state.language, 'km');
-  assert.deepEqual(f.calls, [['title', 'Mini App'], ['refresh', false], ['ready']]);
+  assert.deepEqual(f.calls, [['title', 'Mini App'], ['refresh', true], ['ready']]);
   f.emit({ language: 'en-US' });
   assert.equal(useMiniAppStore.getState().language, 'en');
   dispose();
@@ -570,4 +570,23 @@ test('auth refresh: a fast failed refresh is shared by the original request wave
   assert.equal(calls, 1);
   await assert.rejects(f.api.get('/protected'), (error) => error.status === 401);
   assert.equal(calls, 2);
+});
+
+test('mobile API metadata uses host values and signed timezone offsets', async () => {
+  const { mobileHeaders } = await vite.ssrLoadModule('/src/services/api/mobileHeaders.ts');
+  const previous = useMiniAppStore.getState();
+  try {
+    useMiniAppStore.setState({ language: 'km', initParams: { deviceId: 'test-device', appVersion: '2.0.1' } });
+    assert.deepEqual(mobileHeaders({ getTimezoneOffset: () => -420 }), {
+      'Accept-Language': 'km', 'X-App-Version': '2.0.1',
+      'X-Device-Id': 'test-device', 'X-Timezone': '+07:00',
+    });
+    assert.equal(mobileHeaders({ getTimezoneOffset: () => 210 })['X-Timezone'], '-03:30');
+    useMiniAppStore.setState({ initParams: {} });
+    const id = mobileHeaders()['X-Device-Id'];
+    assert.ok(id);
+    assert.equal(mobileHeaders()['X-Device-Id'], id);
+  } finally {
+    useMiniAppStore.setState(previous);
+  }
 });

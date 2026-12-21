@@ -5,6 +5,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/profile" element={<HomePage profile />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
