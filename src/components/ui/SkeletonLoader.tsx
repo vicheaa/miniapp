@@ -134,7 +134,7 @@ export function AppBootstrapSkeleton() {
   };
 
   return (
-    <div className="font-sans max-w-[480px] mx-auto p-0 bg-gray-100 h-screen overflow-hidden flex flex-col box-border bootstrap-skeleton">
+    <div className="font-sans w-full p-0 bg-gray-100 h-full overflow-hidden flex flex-col box-border bootstrap-skeleton">
       {isDetailPage ? (
         <>
           <Header

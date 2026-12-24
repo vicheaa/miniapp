@@ -69,7 +69,7 @@ export function ActionDrawerContent({
     <DrawerContent
       {...props}
       ref={setSheet}
-      className={cn('action-drawer mx-auto max-w-[480px] overflow-hidden bg-white', className)}
+      className={cn('action-drawer overflow-hidden bg-white', className)}
     />
   );
 }

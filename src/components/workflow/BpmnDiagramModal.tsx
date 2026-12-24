@@ -140,6 +140,11 @@ export default function BpmnDiagramModal({
       textRenderer: { defaultStyle: { fontFamily } },
     });
     viewerRef.current = viewer;
+    const fitDiagram = () => {
+      const canvas = viewer.get('canvas') as any;
+      canvas.resized();
+      canvas.zoom('fit-viewport');
+    };
 
     // BPMN measures labels during import, so load both scripts before layout.
     Promise.resolve(document.fonts?.load(`12px ${fontFamily}`, 'Workflow ក'))
@@ -155,6 +160,7 @@ export default function BpmnDiagramModal({
 
         // Auto zoom fit viewport
         canvas.zoom('fit-viewport');
+        window.addEventListener('resize', fitDiagram);
 
         // Color coding rules:
         // isActive === true  -> Light Green (.bpmn-highlight-active)
@@ -203,6 +209,7 @@ export default function BpmnDiagramModal({
       });
 
     return () => {
+      window.removeEventListener('resize', fitDiagram);
       if (viewerRef.current) {
         try {
           viewerRef.current.destroy();
@@ -393,9 +400,9 @@ export default function BpmnDiagramModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-xs fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs fade-in">
       {/* Modal Container */}
-      <div className="bg-white w-full h-full sm:rounded-2xl sm:shadow-2xl sm:max-w-[950px] sm:h-[88vh] sm:max-h-[800px] flex flex-col overflow-hidden border border-gray-100 relative">
+      <div className="bg-white w-full h-full flex flex-col overflow-hidden border border-gray-100 relative">
         {/* Header */}
         <div className="px-4 py-3 border-b border-gray-150 flex items-center justify-between bg-gray-50/90 shrink-0 select-none">
           <div className="flex items-center gap-2">
@@ -493,7 +500,7 @@ export default function BpmnDiagramModal({
           if (!isOpen) setSelectedTask(null);
         }}
       >
-        <DrawerContent className="max-w-[480px] mx-auto pb-6">
+        <DrawerContent className="pb-6">
           <DrawerHeader className="text-left pb-2 border-b border-gray-100">
             <div className="flex items-center justify-between gap-2">
               <DrawerTitle className="text-[16px] font-semibold text-gray-900 truncate">

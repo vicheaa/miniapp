@@ -193,7 +193,7 @@ export default function TaskListPage() {
   }, [handleIntersect, isDelayedLoading]);
 
   return (
-    <div className="font-sans max-w-[480px] mx-auto p-0 bg-gray-100 h-full overflow-hidden flex flex-col box-border">
+    <div className="font-sans w-full p-0 bg-gray-100 h-full overflow-hidden flex flex-col box-border">
       {/* Header */}
       {superApp && (
         <Header
@@ -396,7 +396,7 @@ export default function TaskListPage() {
 
       {/* Drawer Menu */}
       <Drawer open={isDrawerOpen} onOpenChange={(open) => { if (!open) closeMenu(); }} onClose={() => setActiveMenuTask(null)}>
-        <DrawerContent className="max-w-[480px] mx-auto pb-8">
+        <DrawerContent className="pb-8">
           {activeMenuTask && (
             <div className="flex flex-col">
               <button

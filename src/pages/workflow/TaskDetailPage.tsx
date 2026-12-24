@@ -512,7 +512,7 @@ export default function TaskDetailPage() {
   // Show error if we finished syncing and still don't have a task
   if (!selectedTask && !isSyncingTask) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-gray-50 p-6 text-center text-gray-400">
+      <div className="flex flex-col items-center justify-center h-full bg-gray-50 p-6 text-center text-gray-400">
         <Info size={40} className="mb-2 text-gray-300" />
         <p>{t('workflow.no_tasks')}</p>
         <button onClick={handleBack} className="mt-4 text-[13px] text-blue-600 font-medium underline">
@@ -526,7 +526,7 @@ export default function TaskDetailPage() {
   const showActions = !showContentLoading && !error && !selectedTask?.completed && !instanceData?.processInstance?.completed;
 
   return (
-    <div className="font-sans max-w-[480px] mx-auto p-0 bg-gray-100 h-full overflow-hidden flex flex-col box-border relative">
+    <div className="font-sans w-full p-0 bg-gray-100 h-full overflow-hidden flex flex-col box-border relative">
 
       <Header
         title={selectedTask?.instanceInfo.businessKey || t('workflow.detail')}
@@ -906,7 +906,7 @@ export default function TaskDetailPage() {
 
       <Drawer open={isViewOptionsOpen} onOpenChange={setIsViewOptionsOpen}>
         <DrawerContent
-          className="mx-auto max-w-[480px] bg-white px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="bg-white px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const view = pendingView.current;
@@ -983,7 +983,7 @@ export default function TaskDetailPage() {
       {previewFile && (
         <Drawer open={!!previewFile} onOpenChange={(open) => !open && closePreviewModal()}>
           <DrawerContent
-            className="max-w-[480px] mx-auto bg-white rounded-t-[20px] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
+            className="bg-white rounded-t-[20px] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 shrink-0">

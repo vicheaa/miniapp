@@ -197,7 +197,7 @@ export default function App() {
 
   const authError = bridgeError?.message || bootstrapError || (isInitialized && !storeToken ? signInError : null);
   if (authError) {
-    return <div className="min-h-screen flex items-center justify-center p-4"><ErrorState message={authError} onRetry={() => window.location.reload()} /></div>;
+    return <div className="h-full flex items-center justify-center p-4"><ErrorState message={authError} onRetry={() => window.location.reload()} /></div>;
   }
 
   /* ── Waiting for bridge, token and initialization ────────────────────── */
@@ -208,8 +208,8 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <HashRouter>
-        <div className="relative min-h-screen">
-          <div className="w-full h-screen overflow-hidden relative bg-gray-50">
+        <div className="relative h-full">
+          <div className="w-full h-full overflow-hidden relative bg-gray-50">
             <PageTransition>
               <Routes key={authToken}>
                 <Route path="/" element={<TaskListPage />} />

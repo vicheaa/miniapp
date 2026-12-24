@@ -14,7 +14,7 @@ export default class AppErrorBoundary extends Component<{ children: ReactNode },
 
   render() {
     return this.state.failed ? (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="h-full flex items-center justify-center p-4">
         <ErrorState message="Unable to display Workflow. Please try again." onRetry={() => window.location.reload()} />
       </div>
     ) : this.props.children;
